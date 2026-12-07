@@ -830,43 +830,123 @@ function exportAsTxt(data) {
     );
 }
 
-/* EXPORT AS PDF (via jsPDF) */
+/* EXPORT AS PDF (native browser print) */
 
 function exportAsPdf(data) {
 
-    const { jsPDF } = window.jspdf || window;
+    const printContainer = document.createElement("div");
 
-    const doc = new jsPDF();
+    printContainer.id = "print-export";
+    printContainer.style.position = "fixed";
+    printContainer.style.top = "0";
+    printContainer.style.left = "0";
+    printContainer.style.width = "100%";
+    printContainer.style.height = "100%";
+    printContainer.style.background = "#fff";
+    printContainer.style.color = "#000";
+    printContainer.style.zIndex = "9999";
+    printContainer.style.padding = "20px";
+    printContainer.style.boxSizing = "border-box";
 
-    let y = 20;
+    const content = document.createElement("div");
 
-    doc.setFontSize(16);
-    doc.text("VaultKey - Account Export", 20, y);
-    y += 10;
+    content.style.fontFamily = "sans-serif";
+    content.style.lineHeight = "1.5";
 
-    doc.setFontSize(10);
-    doc.text(`Application: ${data.application}`, 20, y);
-    y += 6;
-    doc.text(`Version: ${data.version}`, 20, y);
-    y += 6;
-    doc.text(`Exported: ${data.exportedAt}`, 20, y);
-    y += 6;
-    doc.text(`Notice: ${data.notice}`, 20, y);
-    y += 10;
+    const title = document.createElement("h1");
+
+    title.textContent = "VaultKey - Account Export";
+    title.style.marginBottom = "12px";
+    content.appendChild(title);
+
+    const meta = [
+        `Application: ${data.application}`,
+        `Version: ${data.version}`,
+        `Exported: ${data.exportedAt}`,
+        `Notice: ${data.notice}`
+    ];
+
+    meta.forEach(text => {
+
+        const line = document.createElement("p");
+
+        line.textContent = text;
+        line.style.margin = "4px 0";
+        content.appendChild(line);
+    });
+
+    const separator = document.createElement("hr");
+
+    separator.style.margin = "16px 0";
+    content.appendChild(separator);
 
     data.accounts.forEach((account, index) => {
 
-        doc.text(`Account ${index + 1}:`, 20, y);
-        y += 6;
-        doc.text(`  Name: ${account.name}`, 20, y);
-        y += 6;
-        doc.text(`  Username: ${account.username}`, 20, y);
-        y += 6;
-        doc.text(`  Password: ${"_".repeat(18)}`, 20, y);
-        y += 8;
+        const block = document.createElement("div");
+
+        block.style.marginBottom = "14px";
+        block.style.borderBottom = "1px solid #ccc";
+        block.style.paddingBottom = "8px";
+
+        const head = document.createElement("strong");
+
+        head.textContent = `Account ${index + 1}:`;
+        block.appendChild(head);
+
+        [
+            `Name: ${account.name}`,
+            `Username: ${account.username}`,
+            `Password: ${"_".repeat(23)}`
+        ].forEach(text => {
+
+            const line = document.createElement("p");
+
+            line.textContent = text;
+            line.style.margin = "4px 0";
+            block.appendChild(line);
+        });
+
+        content.appendChild(block);
     });
 
-    doc.save("vaultkey-accounts.pdf");
+    printContainer.appendChild(content);
+
+    document.body.appendChild(printContainer);
+
+    const beforePrint = () => {
+
+        document.body.style.overflow = "hidden";
+
+        document.querySelectorAll("body > *").forEach(el => {
+
+            if (el !== printContainer) {
+
+                el.style.display = "none";
+            }
+        });
+    };
+
+    const afterPrint = () => {
+
+        document.body.removeChild(printContainer);
+
+        document.body.style.overflow = "";
+
+        document.querySelectorAll("body > *").forEach(el => {
+
+            el.style.display = "";
+        });
+    };
+
+    window.addEventListener("beforeprint", beforePrint);
+
+    window.addEventListener("afterprint", afterPrint);
+
+    window.print();
+
+    window.removeEventListener("beforeprint", beforePrint);
+
+    window.removeEventListener("afterprint", afterPrint);
 }
 
 /* DOWNLOAD BLOB HELPER */
