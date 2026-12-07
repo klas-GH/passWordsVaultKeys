@@ -1,0 +1,424 @@
+
+:root {
+    --bg: #080d18;
+    --panel: #111827;
+    --surface: #1e293b;
+    --border: #29374b;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #818cf8;
+    --cyan: #67e8f9;
+    --green: #34d399;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    min-height: 100vh;
+    min-height: 100svh;
+    background:
+        radial-gradient(ellipse at top, #172554 0%, transparent 50%),
+        var(--bg);
+    color: var(--text);
+    font-family: Inter, system-ui, -apple-system, sans-serif;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    padding: 16px;
+}
+
+button {
+    font: inherit;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.app {
+    width: 100%;
+    max-width: 520px;
+    background: rgba(17, 24, 39, .96);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    padding: clamp(18px, 3vh, 26px);
+    box-shadow: 0 25px 80px #0007;
+}
+
+/* HEADER */
+
+.header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 20px;
+}
+
+.logo {
+    width: 48px;
+    height: 48px;
+    display: grid;
+    place-items: center;
+    border-radius: 15px;
+    font-size: 24px;
+    background: linear-gradient(135deg, #6366f1, #0891b2);
+}
+
+.header h1 {
+    font-size: 23px;
+    letter-spacing: -.8px;
+}
+
+.header p {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 3px;
+}
+
+/* PASSWORD */
+
+.password-section {
+    background: #080d18;
+    border: 1px solid var(--border);
+    padding: 15px;
+    border-radius: 15px;
+}
+
+.section-label,
+.section-heading,
+.strength-info {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.section-label {
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.secure-label {
+    color: var(--green);
+}
+
+.password {
+    min-height: 45px;
+    display: grid;
+    place-items: center;
+    text-align: center;
+    overflow-wrap: anywhere;
+    font: 600 18px/1.5 monospace;
+    color: var(--cyan);
+    margin: 10px 0;
+    user-select: all;
+}
+
+.password-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.copy-btn,
+.refresh-btn {
+    height: 40px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    transition: .2s;
+}
+
+.copy-btn {
+    flex: 1;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.refresh-btn {
+    width: 44px;
+    font-size: 22px;
+}
+
+.copy-btn:hover,
+.refresh-btn:hover {
+    background: #334155;
+}
+
+/* SECTIONS */
+
+.settings-section,
+.categories-section,
+.strength-section {
+    margin-top: 20px;
+}
+
+.section-heading {
+    margin-bottom: 12px;
+}
+
+.section-heading h2 {
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.length-value {
+    color: var(--cyan);
+    font-size: 17px;
+    font-weight: 750;
+}
+
+input[type="range"] {
+    width: 100%;
+    height: 6px;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.range-labels {
+    display: flex;
+    justify-content: space-between;
+    color: var(--muted);
+    font-size: 10px;
+    margin-top: 6px;
+}
+
+.total-label {
+    font-size: 11px;
+    color: var(--cyan);
+    background: #164e6333;
+    padding: 5px 9px;
+    border-radius: 20px;
+}
+
+/* CATEGORIES */
+
+.categories {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+}
+
+.category {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+}
+
+.category-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.category-icon {
+    width: 29px;
+    height: 29px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    background: #6366f133;
+    color: #a5b4fc;
+    border-radius: 8px;
+    font-weight: 800;
+}
+
+.category-info strong {
+    display: block;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.category-info small {
+    color: var(--muted);
+    font-size: 9px;
+}
+
+.counter {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.counter span {
+    min-width: 15px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 750;
+    color: var(--cyan);
+}
+
+.counter-btn {
+    width: 25px;
+    height: 27px;
+    border: 1px solid #475569;
+    background: #273449;
+    color: white;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 17px;
+    line-height: 1;
+}
+
+.counter-btn:hover:not(:disabled) {
+    background: #6366f1;
+    border-color: #818cf8;
+}
+
+.counter-btn:disabled {
+    opacity: .3;
+    cursor: not-allowed;
+}
+
+.requirements-info {
+    margin-top: 9px;
+    font-size: 10px;
+    color: var(--muted);
+}
+
+/* STRENGTH */
+
+.strength-info {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 9px;
+}
+
+.strength-info strong {
+    color: var(--green);
+    font-size: 10px;
+    letter-spacing: .5px;
+}
+
+.strength-bar {
+    height: 5px;
+    border-radius: 20px;
+    overflow: hidden;
+    background: #334155;
+}
+
+.strength-fill {
+    height: 100%;
+    width: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #06b6d4, #34d399);
+    transition: width .25s, background .25s;
+}
+
+/* GENERATE */
+
+.generate-btn {
+    width: 100%;
+    padding: 14px;
+    margin-top: 20px;
+    border: none;
+    border-radius: 11px;
+    background: linear-gradient(110deg, #6366f1, #0891b2);
+    color: white;
+    font-weight: 750;
+    font-size: 14px;
+    cursor: pointer;
+    box-shadow: 0 7px 22px #6366f133;
+    transition: .2s;
+}
+
+.generate-btn:hover {
+    filter: brightness(1.12);
+    transform: translateY(-1px);
+}
+
+.generate-btn:active {
+    transform: scale(.99);
+}
+
+/* FOOTER */
+
+footer {
+    margin-top: 17px;
+    text-align: center;
+    color: #64748b;
+    font-size: 10px;
+}
+
+/* SMALL PHONES */
+
+@media (max-width: 360px) {
+    body {
+        padding: 8px;
+    }
+
+    .app {
+        padding: 15px;
+    }
+
+    .category {
+        padding: 8px 6px;
+    }
+
+    .category-info {
+        gap: 5px;
+    }
+
+    .counter {
+        gap: 3px;
+    }
+
+    .counter-btn {
+        width: 23px;
+    }
+}
+
+/* SHORT DESKTOP / LANDSCAPE */
+
+@media (min-width: 700px) and (max-height: 850px) {
+    body {
+        padding: 10px;
+    }
+
+    .app {
+        padding: 17px 22px;
+    }
+
+    .header {
+        margin-bottom: 13px;
+    }
+
+    .settings-section,
+    .categories-section,
+    .strength-section {
+        margin-top: 14px;
+    }
+
+    .generate-btn {
+        margin-top: 15px;
+        padding: 12px;
+    }
+
+    footer {
+        margin-top: 12px;
+    }
+}
+
+/* VERY SHORT SCREENS */
+
+@media (max-height: 600px) {
+    body {
+        align-items: flex-start;
+    }
+
+    .app {
+        margin: 0 auto;
+    }
+}

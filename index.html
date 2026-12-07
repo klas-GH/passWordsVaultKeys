@@ -1,0 +1,163 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#080d18">
+    <title>VaultKey | Password Generator</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="app.js" defer></script>
+</head>
+
+<body>
+
+<main class="app">
+
+    <header class="header">
+        <div class="logo">🔐</div>
+        <div>
+            <h1>VaultKey</h1>
+            <p>Your secure password generator</p>
+        </div>
+    </header>
+
+    <section class="password-section">
+        <div class="section-label">
+            <span>YOUR PASSWORD</span>
+            <span class="secure-label">● SECURE</span>
+        </div>
+
+        <div class="password" id="password">Generating...</div>
+
+        <div class="password-actions">
+            <button class="copy-btn" id="copyBtn">
+                <span>▣</span> Copy
+            </button>
+            <button class="refresh-btn" id="refreshBtn" title="Generate new password">
+                ↻
+            </button>
+        </div>
+    </section>
+
+    <section class="settings-section">
+
+        <div class="section-heading">
+            <h2>Password length</h2>
+            <span class="length-value" id="lengthValue">16</span>
+        </div>
+
+        <input
+            type="range"
+            id="length"
+            min="12"
+            max="32"
+            value="16"
+        >
+
+        <div class="range-labels">
+            <span>12 characters</span>
+            <span>32 characters</span>
+        </div>
+
+    </section>
+
+    <section class="categories-section">
+
+        <div class="section-heading">
+            <h2>Character requirements</h2>
+            <span class="total-label" id="totalLabel">8 / 16</span>
+        </div>
+
+        <div class="categories">
+
+            <div class="category">
+                <div class="category-info">
+                    <span class="category-icon">a</span>
+                    <div>
+                        <strong>Lowercase</strong>
+                        <small>a – z</small>
+                    </div>
+                </div>
+                <div class="counter">
+                    <button class="counter-btn" data-type="small" data-delta="-1">−</button>
+                    <span id="smallCount">2</span>
+                    <button class="counter-btn" data-type="small" data-delta="1">+</button>
+                </div>
+            </div>
+
+            <div class="category">
+                <div class="category-info">
+                    <span class="category-icon">A</span>
+                    <div>
+                        <strong>Uppercase</strong>
+                        <small>A – Z</small>
+                    </div>
+                </div>
+                <div class="counter">
+                    <button class="counter-btn" data-type="big" data-delta="-1">−</button>
+                    <span id="bigCount">2</span>
+                    <button class="counter-btn" data-type="big" data-delta="1">+</button>
+                </div>
+            </div>
+
+            <div class="category">
+                <div class="category-info">
+                    <span class="category-icon">#</span>
+                    <div>
+                        <strong>Numbers</strong>
+                        <small>0 – 9</small>
+                    </div>
+                </div>
+                <div class="counter">
+                    <button class="counter-btn" data-type="digits" data-delta="-1">−</button>
+                    <span id="digitsCount">2</span>
+                    <button class="counter-btn" data-type="digits" data-delta="1">+</button>
+                </div>
+            </div>
+
+            <div class="category">
+                <div class="category-info">
+                    <span class="category-icon">*</span>
+                    <div>
+                        <strong>Symbols</strong>
+                        <small>! @ # $ %</small>
+                    </div>
+                </div>
+                <div class="counter">
+                    <button class="counter-btn" data-type="symbols" data-delta="-1">−</button>
+                    <span id="symbolsCount">2</span>
+                    <button class="counter-btn" data-type="symbols" data-delta="1">+</button>
+                </div>
+            </div>
+
+        </div>
+
+        <p class="requirements-info" id="requirementsInfo">
+            Minimum 2 characters per category.
+        </p>
+
+    </section>
+
+    <section class="strength-section">
+        <div class="strength-info">
+            <span>Password strength</span>
+            <strong id="strengthText">STRONG</strong>
+        </div>
+        <div class="strength-bar">
+            <div class="strength-fill" id="strengthFill"></div>
+        </div>
+    </section>
+
+    <button class="generate-btn" id="generateBtn">
+        <span>↻</span> Generate password
+    </button>
+
+    <footer>
+        <span>🔒</span> Generated locally · Never stored or transmitted
+    </footer>
+
+</main>
+
+</body>
+</html>
