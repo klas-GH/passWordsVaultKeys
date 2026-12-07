@@ -69,6 +69,8 @@ const elements = {
     exportAccounts: $("exportAccounts"),
     clearAccounts: $("clearAccounts"),
 
+    exportFormat: $("exportFormat"),
+
     guideBtn: $("guideBtn"),
     guideModal: $("guideModal"),
     closeGuide: $("closeGuide"),
@@ -764,7 +766,7 @@ function initializeAccountEvents() {
 }
 
 
-/* EXPORT ACCOUNTS AS JSON */
+/* EXPORT ACCOUNTS (TXT / PDF) */
 
 function exportAccounts() {
 
@@ -775,24 +777,101 @@ function exportAccounts() {
         return;
     }
 
+    const format = elements.exportFormat.value;
+    const exportedAt = new Date().toISOString();
+
     const exportData = {
         application: "VaultKey",
         version: "1.3",
-        exportedAt: new Date().toISOString(),
+        exportedAt,
 
         notice:
             "Account names and usernames only. No passwords stored.",
 
         accounts: accounts.map(account => ({
             name: account.name,
-            username: account.username
+            username: account.username,
+            password: ""
         }))
     };
 
-    const blob = new Blob(
-        [JSON.stringify(exportData, null, 2)],
-        { type: "application/json" }
+    if (format === "pdf") {
+        exportAsPdf(exportData);
+    } else {
+        exportAsTxt(exportData);
+    }
+}
+
+/* EXPORT AS PLAIN TEXT */
+
+function exportAsTxt(data) {
+
+    const lines = [];
+
+    lines.push("VaultKey - Account Export");
+    lines.push(`Application: ${data.application}`);
+    lines.push(`Version: ${data.version}`);
+    lines.push(`Exported: ${data.exportedAt}`);
+    lines.push(`Notice: ${data.notice}`);
+    lines.push("");
+
+    data.accounts.forEach((account, index) => {
+
+        lines.push(`Account ${index + 1}:`);
+        lines.push(`  Name: ${account.name}`);
+        lines.push(`  Username: ${account.username}`);
+        lines.push(`  Password: ${"_".repeat(23)}`);
+        lines.push("");
+    });
+
+    downloadBlob(
+        new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" }),
+        "vaultkey-accounts.txt"
     );
+}
+
+/* EXPORT AS PDF (via jsPDF) */
+
+function exportAsPdf(data) {
+
+    const { jsPDF } = window.jspdf || window;
+
+    const doc = new jsPDF();
+
+    let y = 20;
+
+    doc.setFontSize(16);
+    doc.text("VaultKey - Account Export", 20, y);
+    y += 10;
+
+    doc.setFontSize(10);
+    doc.text(`Application: ${data.application}`, 20, y);
+    y += 6;
+    doc.text(`Version: ${data.version}`, 20, y);
+    y += 6;
+    doc.text(`Exported: ${data.exportedAt}`, 20, y);
+    y += 6;
+    doc.text(`Notice: ${data.notice}`, 20, y);
+    y += 10;
+
+    data.accounts.forEach((account, index) => {
+
+        doc.text(`Account ${index + 1}:`, 20, y);
+        y += 6;
+        doc.text(`  Name: ${account.name}`, 20, y);
+        y += 6;
+        doc.text(`  Username: ${account.username}`, 20, y);
+        y += 6;
+        doc.text(`  Password: ${"_".repeat(18)}`, 20, y);
+        y += 8;
+    });
+
+    doc.save("vaultkey-accounts.pdf");
+}
+
+/* DOWNLOAD BLOB HELPER */
+
+function downloadBlob(blob, filename) {
 
     const url = URL.createObjectURL(blob);
 
@@ -800,7 +879,7 @@ function exportAccounts() {
 
     link.href = url;
 
-    link.download = "vaultkey-accounts.json";
+    link.download = filename;
 
     document.body.appendChild(link);
 
