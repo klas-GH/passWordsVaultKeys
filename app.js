@@ -374,11 +374,10 @@ function updateLengthRating() {
 
 /* COPY PASSWORD */
 
+
 async function copyPassword() {
 
-    if (!currentPassword) {
-        return;
-    }
+    if (!currentPassword) return;
 
     try {
 
@@ -395,7 +394,6 @@ async function copyPassword() {
                 document.createElement("textarea");
 
             temporaryInput.value = currentPassword;
-
             temporaryInput.style.position = "fixed";
             temporaryInput.style.opacity = "0";
 
@@ -419,6 +417,12 @@ async function copyPassword() {
         console.error("Clipboard error:", error);
 
         alert("Unable to copy password. Please copy manually.");
+
+    } finally {
+
+        setTimeout(() => {
+            elements.copyBtn.textContent = "▣ Copy";
+        }, 2000);
     }
 }
 
