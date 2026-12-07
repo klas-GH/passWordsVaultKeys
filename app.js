@@ -2,7 +2,7 @@
 "use strict";
 
 /* =========================================
-   VAULTKEY v1.3
+   VAULTKEY v1.4
    PART 1 — CONFIGURATION AND SECURITY
 ========================================= */
 
@@ -33,10 +33,6 @@ let currentPassword = "";
 let accounts = [];
 
 let editingAccountId = null;
-
-let deferredPrompt = null;
-
-let installBannerShown = false;
 
 /* DOM ELEMENTS */
 
@@ -78,12 +74,7 @@ const elements = {
     guideBtn: $("guideBtn"),
     guideModal: $("guideModal"),
     closeGuide: $("closeGuide"),
-    guideDone: $("guideDone"),
-
-    installBanner: $("installBanner"),
-    installBtn: $("installBtn"),
-    installLaterBtn: $("installLaterBtn"),
-    installCloseBtn: $("installCloseBtn")
+    guideDone: $("guideDone")
 
 };
 
@@ -162,7 +153,7 @@ function getTotalRequired() {
 
 
 /* =========================================
-   VAULTKEY v1.3
+   VAULTKEY v1.4
    PART 2 — PASSWORD GENERATOR
 ========================================= */
 
@@ -440,7 +431,7 @@ async function copyPassword() {
 
 
 /* =========================================
-   VAULTKEY v1.3
+   VAULTKEY v1.4
    PART 3 — ACCOUNT ORGANIZER
 ========================================= */
 
@@ -792,7 +783,7 @@ function exportAccounts() {
 
     const exportData = {
         application: "VaultKey",
-        version: "1.3",
+        version: "1.4",
         exportedAt,
 
         notice:
@@ -1016,7 +1007,7 @@ function clearAccounts() {
 
 
 /* =========================================
-   VAULTKEY v1.3
+   VAULTKEY v1.4
    PART 4 — NAVIGATION AND INITIALIZATION
 ========================================= */
 
@@ -1080,93 +1071,6 @@ function closeGuide() {
 }
 
 
-/* INSTALL BANNER (PWA) */
-
-function isPWAInstalled() {
-
-    return window.matchMedia("(display-mode: standalone)").matches;
-
-}
-
-function hideInstallBanner() {
-
-    if (elements.installBanner) {
-
-        elements.installBanner.hidden = true;
-
-    }
-
-    installBannerShown = true;
-
-}
-
-function showInstallBanner() {
-
-    if (installBannerShown) {
-
-        return;
-
-    }
-
-    if (sessionStorage.getItem("vaultkey_install_dismissed")) {
-
-        return;
-
-    }
-
-    if (isPWAInstalled()) {
-
-        return;
-
-    }
-
-    if (!deferredPrompt) {
-
-        return;
-
-    }
-
-    installBannerShown = true;
-
-    elements.installBanner.hidden = false;
-
-}
-
-function installPWA() {
-
-    if (!deferredPrompt) {
-
-        return;
-
-    }
-
-    deferredPrompt.prompt();
-
-    deferredPrompt.userChoice.then(choice => {
-
-        if (choice.outcome === "accepted") {
-
-            console.info("PWA installed.");
-
-        }
-
-        deferredPrompt = null;
-
-        hideInstallBanner();
-
-    });
-
-}
-
-function dismissInstallLater() {
-
-    sessionStorage.setItem("vaultkey_install_dismissed", "true");
-
-    hideInstallBanner();
-
-}
-
-
 /* INITIALIZE APPLICATION */
 
 function initializeVaultKey() {
@@ -1177,26 +1081,6 @@ function initializeVaultKey() {
         return;
 
     }
-
-    // Capture install prompt event (PWA).
-
-    window.addEventListener("beforeinstallprompt", event => {
-
-        event.preventDefault();
-
-        deferredPrompt = event;
-
-    });
-
-    // Hide banner if app was already installed via address bar.
-
-    window.addEventListener("appinstalled", () => {
-
-        deferredPrompt = null;
-
-        hideInstallBanner();
-
-    });
 
     // Load saved account labels.
     loadAccounts();
@@ -1304,27 +1188,11 @@ function initializeVaultKey() {
         closeGuide
     );
 
-    // Install banner actions.
-
-    elements.installBtn.addEventListener("click", installPWA);
-
-    elements.installLaterBtn.addEventListener("click", dismissInstallLater);
-
-    elements.installCloseBtn.addEventListener("click", dismissInstallLater);
-
-    // Show install banner once per session after 5 seconds.
-
-    setTimeout(() => {
-
-        showInstallBanner();
-
-    }, 5000);
-
     // Generate initial password.
 
     generatePassword();
 
-    console.info("VaultKey v1.3 initialized successfully.");
+    console.info("VaultKey v1.4 initialized successfully.");
 }
 
 
