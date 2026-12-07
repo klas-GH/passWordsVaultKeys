@@ -45,6 +45,8 @@
             type="button"
             class="tab-btn active"
             data-tab="generatorPanel"
+            role="tab"
+            aria-controls="generatorPanel"
             aria-selected="true"
         >
             <span>🔑</span> Generator
@@ -54,6 +56,8 @@
             type="button"
             class="tab-btn"
             data-tab="accountsPanel"
+            role="tab"
+            aria-controls="accountsPanel"
             aria-selected="false"
         >
             <span>👤</span> Accounts
@@ -63,6 +67,8 @@
             type="button"
             class="tab-btn"
             data-tab="settingsPanel"
+            role="tab"
+            aria-controls="settingsPanel"
             aria-selected="false"
         >
             <span>⚙</span> Settings
@@ -75,7 +81,7 @@
          GENERATOR PANEL
     ====================================== -->
 
-    <section class="tab-panel active" id="generatorPanel">
+    <section class="tab-panel active" id="generatorPanel" role="tabpanel">
 
         <section class="password-section">
 
@@ -131,6 +137,7 @@
     <section
         class="tab-panel"
         id="accountsPanel"
+        role="tabpanel"
         hidden
     >
 
@@ -241,6 +248,7 @@
     <section
         class="tab-panel"
         id="settingsPanel"
+        role="tabpanel"
         hidden
     >
 
@@ -507,6 +515,7 @@
         id="guideModal"
         class="guide-modal"
         aria-labelledby="guideTitle"
+        aria-modal="true"
     >
 
         <div class="guide-header">
