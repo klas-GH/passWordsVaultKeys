@@ -10,6 +10,7 @@
     <title>VaultKey | Password Generator</title>
 
     <link rel="stylesheet" href="style.css">
+    <link rel="manifest" href="manifest.json">
     <script src="app.js" defer></script>
 </head>
 
@@ -663,6 +664,60 @@
         </div>
 
     </dialog>
+
+
+    <!-- INSTALL BANNER -->
+
+    <div
+        id="installBanner"
+        class="install-banner"
+        hidden
+    >
+
+        <div class="install-banner-content">
+
+            <span class="install-banner-icon">🔐</span>
+
+            <div class="install-banner-text">
+
+                <strong>Install VaultKey</strong>
+
+                <span>Add VaultKey to your home screen for quick access.</span>
+
+            </div>
+
+            <div class="install-banner-actions">
+
+                <button
+                    type="button"
+                    id="installLaterBtn"
+                    class="install-btn install-later"
+                >
+                    Later
+                </button>
+
+                <button
+                    type="button"
+                    id="installBtn"
+                    class="install-btn install-now"
+                >
+                    Install
+                </button>
+
+            </div>
+
+        </div>
+
+        <button
+            type="button"
+            id="installCloseBtn"
+            class="install-close"
+            aria-label="Close install banner"
+        >
+            ×
+        </button>
+
+    </div>
 
 
     <!-- FOOTER -->

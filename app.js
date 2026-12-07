@@ -28,11 +28,15 @@ let counts = {
     digits: 2,
     symbols: 2
 };
-
 let currentPassword = "";
+
 let accounts = [];
+
 let editingAccountId = null;
 
+let deferredPrompt = null;
+
+let installBannerShown = false;
 
 /* DOM ELEMENTS */
 
@@ -74,7 +78,13 @@ const elements = {
     guideBtn: $("guideBtn"),
     guideModal: $("guideModal"),
     closeGuide: $("closeGuide"),
-    guideDone: $("guideDone")
+    guideDone: $("guideDone"),
+
+    installBanner: $("installBanner"),
+    installBtn: $("installBtn"),
+    installLaterBtn: $("installLaterBtn"),
+    installCloseBtn: $("installCloseBtn")
+
 };
 
 
@@ -1070,18 +1080,125 @@ function closeGuide() {
 }
 
 
+/* INSTALL BANNER (PWA) */
+
+function isPWAInstalled() {
+
+    return window.matchMedia("(display-mode: standalone)").matches;
+
+}
+
+function hideInstallBanner() {
+
+    if (elements.installBanner) {
+
+        elements.installBanner.hidden = true;
+
+    }
+
+    installBannerShown = true;
+
+}
+
+function showInstallBanner() {
+
+    if (installBannerShown) {
+
+        return;
+
+    }
+
+    if (sessionStorage.getItem("vaultkey_install_dismissed")) {
+
+        return;
+
+    }
+
+    if (isPWAInstalled()) {
+
+        return;
+
+    }
+
+    if (!deferredPrompt) {
+
+        return;
+
+    }
+
+    installBannerShown = true;
+
+    elements.installBanner.hidden = false;
+
+}
+
+function installPWA() {
+
+    if (!deferredPrompt) {
+
+        return;
+
+    }
+
+    deferredPrompt.prompt();
+
+    deferredPrompt.userChoice.then(choice => {
+
+        if (choice.outcome === "accepted") {
+
+            console.info("PWA installed.");
+
+        }
+
+        deferredPrompt = null;
+
+        hideInstallBanner();
+
+    });
+
+}
+
+function dismissInstallLater() {
+
+    sessionStorage.setItem("vaultkey_install_dismissed", "true");
+
+    hideInstallBanner();
+
+}
+
+
 /* INITIALIZE APPLICATION */
 
 function initializeVaultKey() {
 
     // Check required HTML elements.
-
     if (!checkElements()) {
+
         return;
+
     }
 
-    // Load saved account labels.
+    // Capture install prompt event (PWA).
 
+    window.addEventListener("beforeinstallprompt", event => {
+
+        event.preventDefault();
+
+        deferredPrompt = event;
+
+    });
+
+    // Hide banner if app was already installed via address bar.
+
+    window.addEventListener("appinstalled", () => {
+
+        deferredPrompt = null;
+
+        hideInstallBanner();
+
+    });
+
+    // Load saved account labels.
     loadAccounts();
 
     renderAccounts();
@@ -1186,6 +1303,22 @@ function initializeVaultKey() {
         "click",
         closeGuide
     );
+
+    // Install banner actions.
+
+    elements.installBtn.addEventListener("click", installPWA);
+
+    elements.installLaterBtn.addEventListener("click", dismissInstallLater);
+
+    elements.installCloseBtn.addEventListener("click", dismissInstallLater);
+
+    // Show install banner once per session after 5 seconds.
+
+    setTimeout(() => {
+
+        showInstallBanner();
+
+    }, 5000);
 
     // Generate initial password.
 
