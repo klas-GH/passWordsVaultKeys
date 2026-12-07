@@ -566,3 +566,98 @@ footer {
 }
 
 
+/* ==================================
+   VAULTKEY RESPONSIVE HEIGHT FIX
+================================== */
+
+/* Modern viewport handling */
+html {
+    min-height: 100%;
+}
+
+body {
+    min-height: 100vh;
+    min-height: 100dvh;
+}
+
+/* Desktop and tablet */
+@media (min-width: 700px) {
+    body {
+        align-items: flex-start;
+        padding: 12px;
+    }
+
+    .app {
+        margin: auto;
+    }
+}
+
+/* Short desktop screens and landscape */
+@media (min-width: 700px) and (max-height: 850px) {
+    .app {
+        padding: 14px 20px;
+    }
+
+    .header {
+        margin-bottom: 10px;
+    }
+
+    .logo {
+        width: 40px;
+        height: 40px;
+        font-size: 20px;
+    }
+
+    .settings-section,
+    .categories-section,
+    .strength-section,
+    .accounts-section {
+        margin-top: 11px;
+    }
+
+    .password {
+        min-height: 34px;
+        margin: 6px 0;
+        font-size: 16px;
+    }
+
+    .password-section {
+        padding: 11px;
+    }
+
+    .category {
+        padding: 8px;
+    }
+
+    .generate-btn {
+        margin-top: 12px;
+        padding: 11px;
+    }
+
+    footer {
+        margin-top: 10px;
+    }
+}
+
+/* Phones and tablets: natural scrolling */
+@media (max-width: 699px) {
+    body {
+        align-items: flex-start;
+        padding: 12px;
+    }
+
+    .app {
+        margin: 0 auto;
+    }
+}
+
+/* Accessibility: respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
+}
+
