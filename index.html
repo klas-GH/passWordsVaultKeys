@@ -1,11 +1,14 @@
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#080d18">
+
     <title>VaultKey | Password Generator</title>
+
     <link rel="stylesheet" href="style.css">
     <script src="app.js" defer></script>
 </head>
@@ -14,341 +17,652 @@
 
 <main class="app">
 
+    <!-- HEADER -->
     <header class="header">
-    <div class="logo">🔐</div>
 
-    <div class="brand">
-        <h1>VaultKey</h1>
-        <p>Your secure password generator</p>
-    </div>
+        <div class="logo">🔐</div>
 
-    <button
-        type="button"
-        id="guideBtn"
-        class="guide-btn"
-        aria-label="Open quick guide"
-        title="Quick guide"
-    >?</button>
-</header>
-
-<nav class="app-tabs" aria-label="Main navigation">
-    <button class="tab-btn active" data-tab="generatorPanel">
-        <span>🔑</span> Generator
-    </button>
-
-    <button class="tab-btn" data-tab="accountsPanel">
-        <span>👤</span> Accounts
-    </button>
-
-    <button class="tab-btn" data-tab="settingsPanel">
-        <span>⚙</span> Settings
-    </button>
-</nav>
-
-
-<section class="tab-panel active" id="generatorPanel">
-    <!-- Existing password-section -->
-<section class="password-section">
-        <div class="section-label">
-            <span>YOUR PASSWORD</span>
-            <span class="secure-label">● SECURE</span>
+        <div class="brand">
+            <h1>VaultKey</h1>
+            <p>Your secure password generator</p>
         </div>
 
-        <div class="password" id="password">Generating...</div>
+        <button
+            type="button"
+            id="guideBtn"
+            class="guide-btn"
+            aria-label="Open quick guide"
+            title="Quick guide"
+        >?</button>
 
-        <div class="password-actions">
-            <button class="copy-btn" id="copyBtn">
-                <span>▣</span> Copy
-            </button>
-            <button class="refresh-btn" id="refreshBtn" title="Generate new password">
-                ↻
-            </button>
-        </div>
-    </section>
-    <!-- Existing generate-btn -->
-    <button class="generate-btn" id="generateBtn">
-        <span>↻</span> Generate password
-    </button>
-</section>
+    </header>
 
 
-<section class="tab-panel" id="accountsPanel" hidden>
-    <!-- Existing accounts-section and all its contents -->
-<!-- ACCOUNT ORGANIZER -->
-<section class="accounts-section">
+    <!-- MAIN NAVIGATION -->
+    <nav class="app-tabs" aria-label="Main navigation">
 
-    <div class="section-heading">
-        <h2>My accounts</h2>
-        <span class="total-label" id="accountTotal">0 accounts</span>
-    </div>
-
-    <form id="accountForm" class="account-form">
-
-        <input
-            type="text"
-            id="accountName"
-            placeholder="App / Service (e.g. GitHub)"
-            maxlength="60"
-            required
+        <button
+            type="button"
+            class="tab-btn active"
+            data-tab="generatorPanel"
+            aria-selected="true"
         >
-
-        <input
-            type="text"
-            id="accountUsername"
-            placeholder="Email / Username (optional)"
-            maxlength="120"
-        >
-
-        <button type="submit" class="add-account-btn" id="accountSubmit">
-            + Add account
+            <span>🔑</span> Generator
         </button>
 
         <button
             type="button"
-            class="cancel-edit-btn"
-            id="cancelEdit"
-            hidden
+            class="tab-btn"
+            data-tab="accountsPanel"
+            aria-selected="false"
         >
-            Cancel edit
+            <span>👤</span> Accounts
         </button>
 
-    </form>
-
-    <div class="account-list" id="accountList"></div>
-
-    <div class="account-actions">
-        <button type="button" id="exportAccounts">
-            ↓ Export list
-        </button>
-
-        <button type="button" id="clearAccounts">
-            Clear all
-        </button>
-    </div>
-
-    <p class="storage-note">
-        <span>🔒</span>
-        Only account labels and usernames are saved. Never passwords.
-    </p>
-
-</section>
-
-
-
-</section>
-
-
-<section class="tab-panel" id="settingsPanel" hidden>
-    <!-- Existing settings-section -->
-<section class="settings-section">
-
-        <div class="section-heading">
-            <h2>Password length</h2>
-            <span class="length-value" id="lengthValue">16</span>
-        </div>
-
-        <input
-            type="range"
-            id="length"
-            min="12"
-            max="32"
-            value="16"
+        <button
+            type="button"
+            class="tab-btn"
+            data-tab="settingsPanel"
+            aria-selected="false"
         >
+            <span>⚙</span> Settings
+        </button>
 
-        <div class="range-labels">
-            <span>12 characters</span>
-            <span>32 characters</span>
-        </div>
+    </nav>
+
+
+    <!-- =====================================
+         GENERATOR PANEL
+    ====================================== -->
+
+    <section class="tab-panel active" id="generatorPanel">
+
+        <section class="password-section">
+
+            <div class="section-label">
+                <span>YOUR PASSWORD</span>
+                <span class="secure-label">● SECURE</span>
+            </div>
+
+            <div class="password" id="password">
+                Generating...
+            </div>
+
+            <div class="password-actions">
+
+                <button
+                    type="button"
+                    class="copy-btn"
+                    id="copyBtn"
+                >
+                    ▣ Copy
+                </button>
+
+                <button
+                    type="button"
+                    class="refresh-btn"
+                    id="refreshBtn"
+                    title="Generate new password"
+                    aria-label="Generate new password"
+                >
+                    ↻
+                </button>
+
+            </div>
+
+        </section>
+
+
+        <button
+            type="button"
+            class="generate-btn"
+            id="generateBtn"
+        >
+            ↻ Generate password
+        </button>
 
     </section>
-    <!-- Existing categories-section -->
-<section class="categories-section">
 
-        <div class="section-heading">
-            <h2>Character requirements</h2>
-            <span class="total-label" id="totalLabel">8 / 16</span>
-        </div>
 
-        <div class="categories">
+    <!-- =====================================
+         ACCOUNTS PANEL
+    ====================================== -->
 
-            <div class="category">
-                <div class="category-info">
-                    <span class="category-icon">a</span>
-                    <div>
-                        <strong>Lowercase</strong>
-                        <small>a – z</small>
-                    </div>
-                </div>
-                <div class="counter">
-                    <button class="counter-btn" data-type="small" data-delta="-1">−</button>
-                    <span id="smallCount">2</span>
-                    <button class="counter-btn" data-type="small" data-delta="1">+</button>
-                </div>
+    <section
+        class="tab-panel"
+        id="accountsPanel"
+        hidden
+    >
+
+        <section class="accounts-section">
+
+            <div class="section-heading">
+
+                <h2>My accounts</h2>
+
+                <span
+                    class="total-label"
+                    id="accountTotal"
+                >
+                    0 accounts
+                </span>
+
             </div>
 
-            <div class="category">
-                <div class="category-info">
-                    <span class="category-icon">A</span>
-                    <div>
-                        <strong>Uppercase</strong>
-                        <small>A – Z</small>
-                    </div>
-                </div>
-                <div class="counter">
-                    <button class="counter-btn" data-type="big" data-delta="-1">−</button>
-                    <span id="bigCount">2</span>
-                    <button class="counter-btn" data-type="big" data-delta="1">+</button>
-                </div>
+
+            <!-- ACCOUNT FORM -->
+
+            <form
+                id="accountForm"
+                class="account-form"
+            >
+
+                <input
+                    type="text"
+                    id="accountName"
+                    placeholder="App / Service (e.g. GitHub)"
+                    maxlength="60"
+                    autocomplete="off"
+                    required
+                >
+
+                <input
+                    type="text"
+                    id="accountUsername"
+                    placeholder="Email / Username (optional)"
+                    maxlength="120"
+                    autocomplete="off"
+                >
+
+                <button
+                    type="submit"
+                    class="add-account-btn"
+                    id="accountSubmit"
+                >
+                    + Add account
+                </button>
+
+                <button
+                    type="button"
+                    class="cancel-edit-btn"
+                    id="cancelEdit"
+                    hidden
+                >
+                    Cancel edit
+                </button>
+
+            </form>
+
+
+            <!-- ACCOUNT LIST -->
+
+            <div
+                class="account-list"
+                id="accountList"
+                aria-live="polite"
+            ></div>
+
+
+            <!-- ACCOUNT ACTIONS -->
+
+            <div class="account-actions">
+
+                <button
+                    type="button"
+                    id="exportAccounts"
+                >
+                    ↓ Export list
+                </button>
+
+                <button
+                    type="button"
+                    id="clearAccounts"
+                >
+                    Clear all
+                </button>
+
             </div>
 
-            <div class="category">
-                <div class="category-info">
-                    <span class="category-icon">#</span>
-                    <div>
-                        <strong>Numbers</strong>
-                        <small>0 – 9</small>
-                    </div>
-                </div>
-                <div class="counter">
-                    <button class="counter-btn" data-type="digits" data-delta="-1">−</button>
-                    <span id="digitsCount">2</span>
-                    <button class="counter-btn" data-type="digits" data-delta="1">+</button>
-                </div>
-            </div>
 
-            <div class="category">
-                <div class="category-info">
-                    <span class="category-icon">*</span>
-                    <div>
-                        <strong>Symbols</strong>
-                        <small>! @ # $ %</small>
-                    </div>
-                </div>
-                <div class="counter">
-                    <button class="counter-btn" data-type="symbols" data-delta="-1">−</button>
-                    <span id="symbolsCount">2</span>
-                    <button class="counter-btn" data-type="symbols" data-delta="1">+</button>
-                </div>
-            </div>
+            <p class="storage-note">
+                🔒 Only account names and usernames are saved.
+                Passwords are never stored.
+            </p>
 
-        </div>
-
-        <p class="requirements-info" id="requirementsInfo">
-            Minimum 2 characters per category.
-        </p>
+        </section>
 
     </section>
-    <!-- Existing strength-section -->
-<section class="strength-section">
-        <div class="strength-info">
-            <span>Length rating</span>
-            <strong id="strengthText">STRONG</strong>
-        </div>
-        <div class="strength-bar">
-            <div class="strength-fill" id="strengthFill"></div>
-        </div>
+
+
+    <!-- =====================================
+         SETTINGS PANEL
+    ====================================== -->
+
+    <section
+        class="tab-panel"
+        id="settingsPanel"
+        hidden
+    >
+
+        <!-- PASSWORD LENGTH -->
+
+        <section class="settings-section">
+
+            <div class="section-heading">
+
+                <h2>Password length</h2>
+
+                <span
+                    class="length-value"
+                    id="lengthValue"
+                >
+                    16
+                </span>
+
+            </div>
+
+            <input
+                type="range"
+                id="length"
+                min="12"
+                max="32"
+                value="16"
+                aria-label="Password length"
+            >
+
+            <div class="range-labels">
+                <span>12 characters</span>
+                <span>32 characters</span>
+            </div>
+
+        </section>
+
+
+        <!-- CHARACTER REQUIREMENTS -->
+
+        <section class="categories-section">
+
+            <div class="section-heading">
+
+                <h2>Character requirements</h2>
+
+                <span
+                    class="total-label"
+                    id="totalLabel"
+                >
+                    8 / 16
+                </span>
+
+            </div>
+
+
+            <div class="categories">
+
+
+                <!-- LOWERCASE -->
+
+                <div class="category">
+
+                    <div class="category-info">
+
+                        <span class="category-icon">a</span>
+
+                        <div>
+                            <strong>Lowercase</strong>
+                            <small>a – z</small>
+                        </div>
+
+                    </div>
+
+                    <div class="counter">
+
+                        <button
+                            type="button"
+                            class="counter-btn"
+                            data-type="small"
+                            data-delta="-1"
+                            aria-label="Decrease lowercase count"
+                        >−</button>
+
+                        <span id="smallCount">2</span>
+
+                        <button
+                            type="button"
+                            class="counter-btn"
+                            data-type="small"
+                            data-delta="1"
+                            aria-label="Increase lowercase count"
+                        >+</button>
+
+                    </div>
+
+                </div>
+
+
+                <!-- UPPERCASE -->
+
+                <div class="category">
+
+                    <div class="category-info">
+
+                        <span class="category-icon">A</span>
+
+                        <div>
+                            <strong>Uppercase</strong>
+                            <small>A – Z</small>
+                        </div>
+
+                    </div>
+
+                    <div class="counter">
+
+                        <button
+                            type="button"
+                            class="counter-btn"
+                            data-type="big"
+                            data-delta="-1"
+                            aria-label="Decrease uppercase count"
+                        >−</button>
+
+                        <span id="bigCount">2</span>
+
+                        <button
+                            type="button"
+                            class="counter-btn"
+                            data-type="big"
+                            data-delta="1"
+                            aria-label="Increase uppercase count"
+                        >+</button>
+
+                    </div>
+
+                </div>
+
+
+                <!-- NUMBERS -->
+
+                <div class="category">
+
+                    <div class="category-info">
+
+                        <span class="category-icon">#</span>
+
+                        <div>
+                            <strong>Numbers</strong>
+                            <small>0 – 9</small>
+                        </div>
+
+                    </div>
+
+                    <div class="counter">
+
+                        <button
+                            type="button"
+                            class="counter-btn"
+                            data-type="digits"
+                            data-delta="-1"
+                            aria-label="Decrease number count"
+                        >−</button>
+
+                        <span id="digitsCount">2</span>
+
+                        <button
+                            type="button"
+                            class="counter-btn"
+                            data-type="digits"
+                            data-delta="1"
+                            aria-label="Increase number count"
+                        >+</button>
+
+                    </div>
+
+                </div>
+
+
+                <!-- SYMBOLS -->
+
+                <div class="category">
+
+                    <div class="category-info">
+
+                        <span class="category-icon">*</span>
+
+                        <div>
+                            <strong>Symbols</strong>
+                            <small>! @ # $ %</small>
+                        </div>
+
+                    </div>
+
+                    <div class="counter">
+
+                        <button
+                            type="button"
+                            class="counter-btn"
+                            data-type="symbols"
+                            data-delta="-1"
+                            aria-label="Decrease symbol count"
+                        >−</button>
+
+                        <span id="symbolsCount">2</span>
+
+                        <button
+                            type="button"
+                            class="counter-btn"
+                            data-type="symbols"
+                            data-delta="1"
+                            aria-label="Increase symbol count"
+                        >+</button>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <p
+                class="requirements-info"
+                id="requirementsInfo"
+            >
+                Minimum 2 characters per category.
+            </p>
+
+        </section>
+
+
+        <!-- PASSWORD RATING -->
+
+        <section class="strength-section">
+
+            <div class="strength-info">
+
+                <span>Length rating</span>
+
+                <strong id="strengthText">
+                    STRONG
+                </strong>
+
+            </div>
+
+            <div class="strength-bar">
+
+                <div
+                    class="strength-fill"
+                    id="strengthFill"
+                ></div>
+
+            </div>
+
+        </section>
+
     </section>
-</section>
-    
-
-    
-
-    
-
-    
-
-    
 
 
+    <!-- =====================================
+         QUICK GUIDE MODAL
+    ====================================== -->
+
+    <dialog
+        id="guideModal"
+        class="guide-modal"
+        aria-labelledby="guideTitle"
+    >
+
+        <div class="guide-header">
+
+            <div>
+                <h2 id="guideTitle">
+                    VaultKey Quick Guide
+                </h2>
+
+                <p>Everything you need to know</p>
+            </div>
+
+            <button
+                type="button"
+                id="closeGuide"
+                class="close-guide"
+                aria-label="Close guide"
+            >
+                ×
+            </button>
+
+        </div>
 
 
+        <div class="guide-content">
 
 
+            <section>
+
+                <h3>🔑 1. Password Generator</h3>
+
+                <p>
+                    Generate secure random passwords locally
+                    in your browser.
+                </p>
+
+                <ul>
+                    <li>Choose a password length between 12 and 32.</li>
+                    <li>Generate or regenerate passwords.</li>
+                    <li>Copy passwords with one click.</li>
+                    <li>Passwords are never saved in account storage.</li>
+                </ul>
+
+            </section>
 
 
+            <section>
 
+                <h3>⚙ 2. Character Requirements</h3>
+
+                <p>
+                    Customize the minimum number of characters:
+                </p>
+
+                <ul>
+                    <li>Lowercase letters: a–z</li>
+                    <li>Uppercase letters: A–Z</li>
+                    <li>Numbers: 0–9</li>
+                    <li>Symbols: punctuation characters</li>
+                </ul>
+
+                <p>
+                    Each category has a minimum of 2.
+                    Combined requirements cannot exceed
+                    the password length.
+                </p>
+
+            </section>
+
+
+            <section>
+
+                <h3>👤 3. Account Organizer</h3>
+
+                <ul>
+                    <li>Add applications and services.</li>
+                    <li>Optionally save usernames or email addresses.</li>
+                    <li>Edit and delete account labels.</li>
+                    <li>Export your account list as JSON.</li>
+                    <li>Clear all saved account information.</li>
+                </ul>
+
+            </section>
+
+
+            <section>
+
+                <h3>🔒 4. Privacy & Security</h3>
+
+                <ul>
+                    <li>Password generation uses browser cryptography.</li>
+                    <li>Passwords are not stored or transmitted.</li>
+                    <li>Account labels are stored in browser localStorage.</li>
+                    <li>Account labels and usernames are not encrypted.</li>
+                    <li>No password history is maintained.</li>
+                </ul>
+
+            </section>
+
+
+            <section>
+
+                <h3>📊 5. Length Rating</h3>
+
+                <p>
+                    The current rating is based on password
+                    length only. It is an approximate indicator,
+                    not a complete entropy or security assessment.
+                </p>
+
+            </section>
+
+
+            <section>
+
+                <h3>💻 6. Browser & Devices</h3>
+
+                <p>
+                    VaultKey works in modern browsers on
+                    phones, tablets and desktop computers.
+                    Clipboard access requires a secure context
+                    such as HTTPS or localhost.
+                </p>
+
+            </section>
+
+        </div>
+
+
+        <div class="guide-footer">
+
+            <button
+                type="button"
+                id="guideDone"
+            >
+                Got it!
+            </button>
+
+        </div>
+
+    </dialog>
+
+
+    <!-- FOOTER -->
 
     <footer class="app-footer">
-    <span class="version-label">VaultKey v1.3</span>
-    <span class="privacy-label">🔒 Generated locally · No password storage</span>
-</footer>
 
+        <span class="version-label">
+            VaultKey v1.3
+        </span>
 
-<dialog id="guideModal" class="guide-modal">
+        <span class="privacy-label">
+            🔒 Generated locally · No password storage
+        </span>
 
-    <div class="guide-header">
-        <div>
-            <h2>VaultKey Quick Guide</h2>
-            <p>Everything you need to know</p>
-        </div>
-
-        <button id="closeGuide" class="close-guide"
-                aria-label="Close guide">×</button>
-    </div>
-
-    <div class="guide-content">
-
-        <section>
-            <h3>🔑 1. Password Generator</h3>
-            <p>Generate secure random passwords locally in your browser.</p>
-            <ul>
-                <li>Choose a password length between 12 and 32.</li>
-                <li>Generate or regenerate passwords.</li>
-                <li>Copy passwords with one click.</li>
-                <li>Passwords are never saved in account storage.</li>
-            </ul>
-        </section>
-
-        <section>
-            <h3>⚙ 2. Character Requirements</h3>
-            <p>Customize the minimum number of characters:</p>
-            <ul>
-                <li>Lowercase letters: a–z</li>
-                <li>Uppercase letters: A–Z</li>
-                <li>Numbers: 0–9</li>
-                <li>Symbols: punctuation characters</li>
-            </ul>
-            <p>Each category has a minimum of 2. The combined
-            requirements cannot exceed the password length.</p>
-        </section>
-
-        <section>
-            <h3>👤 3. Account Organizer</h3>
-            <ul>
-                <li>Add applications and services.</li>
-                <li>Optionally save usernames or email addresses.</li>
-                <li>Edit and delete account labels.</li>
-                <li>Export your account list as JSON.</li>
-                <li>Clear all saved account information.</li>
-            </ul>
-        </section>
-
-        <section>
-            <h3>🔒 4. Privacy & Security</h3>
-            <ul>
-                <li>Password generation uses browser cryptography.</li>
-                <li>Passwords are not stored or transmitted.</li>
-                <li>Account labels are stored in browser localStorage.</li>
-                <li>Account labels and usernames are not encrypted.</li>
-                <li>No password history is maintained.</li>
-            </ul>
-        </section>
-
-        <section>
-            <h3>📊 5. Password Rating</h3>
-            <p>The current rating is based on password length only.
-            It is an approximate indicator, not a complete
-            entropy or security assessment.</p>
-        </section>
-
-    </div>
-
-    <div class="guide-footer">
-        <button id="guideDone">Got it!</button>
-    </div>
-
-</dialog>
-
+    </footer>
 
 </main>
 

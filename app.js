@@ -1,331 +1,564 @@
 
-'use strict';
+"use strict";
 
-// Character pools
-const pools = {
-    small: 'abcdefghijklmnopqrstuvwxyz',
-    big: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
-    digits: '0123456789',
-    symbols: '!@#$%^&*()_+-=[]{}|;:,.<>?/~`'
+/* =========================================
+   VAULTKEY v1.3
+   PART 1 — CONFIGURATION AND SECURITY
+========================================= */
+
+const MIN_LENGTH = 12;
+const MAX_LENGTH = 32;
+const MIN_CATEGORY = 2;
+const MAX_CATEGORY = 32;
+
+const STORAGE_KEY = "vaultkey_accounts_v1";
+
+const CHARACTERS = {
+    small: "abcdefghijklmnopqrstuvwxyz",
+    big: "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+    digits: "0123456789",
+    symbols: "!@#$%^&*()_+-=[]{}|;:,.<>?/~`"
 };
 
-const allChars = Object.values(pools).join('');
+let passwordLength = 16;
 
-// Application state
-const state = {
-    length: 16,
-    counts: {
-        small: 2,
-        big: 2,
-        digits: 2,
-        symbols: 2
+let counts = {
+    small: 2,
+    big: 2,
+    digits: 2,
+    symbols: 2
+};
+
+let currentPassword = "";
+let accounts = [];
+let editingAccountId = null;
+
+
+/* DOM ELEMENTS */
+
+const $ = id => document.getElementById(id);
+
+const elements = {
+    password: $("password"),
+    copyBtn: $("copyBtn"),
+    refreshBtn: $("refreshBtn"),
+    generateBtn: $("generateBtn"),
+
+    length: $("length"),
+    lengthValue: $("lengthValue"),
+
+    totalLabel: $("totalLabel"),
+    requirementsInfo: $("requirementsInfo"),
+
+    smallCount: $("smallCount"),
+    bigCount: $("bigCount"),
+    digitsCount: $("digitsCount"),
+    symbolsCount: $("symbolsCount"),
+
+    strengthText: $("strengthText"),
+    strengthFill: $("strengthFill"),
+
+    accountForm: $("accountForm"),
+    accountName: $("accountName"),
+    accountUsername: $("accountUsername"),
+    accountList: $("accountList"),
+    accountTotal: $("accountTotal"),
+    accountSubmit: $("accountSubmit"),
+    cancelEdit: $("cancelEdit"),
+
+    exportAccounts: $("exportAccounts"),
+    clearAccounts: $("clearAccounts"),
+
+    guideBtn: $("guideBtn"),
+    guideModal: $("guideModal"),
+    closeGuide: $("closeGuide"),
+    guideDone: $("guideDone")
+};
+
+
+/* CHECK REQUIRED ELEMENTS */
+
+function checkElements() {
+
+    const missing = Object.entries(elements)
+        .filter(([, element]) => !element)
+        .map(([name]) => name);
+
+    if (missing.length) {
+        console.error("Missing HTML elements:", missing);
+        return false;
     }
-};
 
-// DOM elements
-const passwordEl = document.getElementById('password');
-const lengthInput = document.getElementById('length');
-const lengthValue = document.getElementById('lengthValue');
-const totalLabel = document.getElementById('totalLabel');
-const requirementsInfo = document.getElementById('requirementsInfo');
-const copyBtn = document.getElementById('copyBtn');
+    return true;
+}
 
-const countElements = {
-    small: document.getElementById('smallCount'),
-    big: document.getElementById('bigCount'),
-    digits: document.getElementById('digitsCount'),
-    symbols: document.getElementById('symbolsCount')
-};
 
-// Cryptographically secure random integer: 0 to max - 1
-function secureRandom(max) {
-    if (!Number.isInteger(max) || max < 1 || max > 0x100000000) {
-        throw new RangeError('Invalid random range');
+/* CRYPTOGRAPHIC RANDOM INTEGER */
+
+function secureRandomInt(max) {
+
+    if (
+        !Number.isSafeInteger(max) ||
+        max < 1 ||
+        max > 0x100000000
+    ) {
+        throw new Error("Invalid random range.");
     }
 
     const range = 0x100000000;
     const limit = Math.floor(range / max) * max;
-    const array = new Uint32Array(1);
+    const buffer = new Uint32Array(1);
+
+    let value;
 
     do {
-        crypto.getRandomValues(array);
-    } while (array[0] >= limit);
+        crypto.getRandomValues(buffer);
+        value = buffer[0];
+    } while (value >= limit);
 
-    return array[0] % max;
+    return value % max;
 }
 
-function randomChar(pool) {
-    return pool[secureRandom(pool.length)];
+
+/* SECURE SHUFFLE */
+
+function secureShuffle(array) {
+
+    for (let i = array.length - 1; i > 0; i--) {
+
+        const j = secureRandomInt(i + 1);
+
+        [array[i], array[j]] = [
+            array[j],
+            array[i]
+        ];
+    }
+
+    return array;
 }
 
-// Total required characters
+
+/* CATEGORY TOTAL */
+
 function getTotalRequired() {
-    return Object.values(state.counts)
-        .reduce((sum, count) => sum + count, 0);
+
+    return Object.values(counts).reduce(
+        (total, value) => total + value,
+        0
+    );
 }
-
-// Adjust requirements when password length decreases
-function normalizeCounts() {
-    let excess = getTotalRequired() - state.length;
-
-    const types = Object.keys(state.counts);
-
-    // Remove extra characters while preserving minimum 2
-    for (let i = types.length - 1; i >= 0 && excess > 0; i--) {
-        const type = types[i];
-        const available = state.counts[type] - 2;
-        const reduction = Math.min(available, excess);
-
-        state.counts[type] -= reduction;
-        excess -= reduction;
-    }
-}
-
-// Update the interface
-function updateUI() {
-    lengthValue.textContent = state.length;
-    lengthInput.value = state.length;
-
-    const total = getTotalRequired();
-
-    totalLabel.textContent = `${total} / ${state.length}`;
-
-    Object.keys(state.counts).forEach(type => {
-        countElements[type].textContent = state.counts[type];
-    });
-
-    // Enable / disable +/- buttons
-    document.querySelectorAll('.counter-btn').forEach(button => {
-        const type = button.dataset.type;
-        const delta = Number(button.dataset.delta);
-
-        const next = state.counts[type] + delta;
-
-        button.disabled =
-            next < 2 ||
-            next > 32 ||
-            (delta > 0 && total >= state.length);
-    });
-
-    const remaining = state.length - total;
-
-    requirementsInfo.textContent =
-        `${total} required · ${remaining} additional random character${remaining === 1 ? '' : 's'}`;
-}
-
-// Change individual category counts
-function changeCount(type, delta) {
-    if (!Object.hasOwn(state.counts, type)) return;
-
-    const next = state.counts[type] + delta;
-
-    if (next < 2 || next > 32) return;
-
-    if (delta > 0 && getTotalRequired() >= state.length) {
-        return;
-    }
-
-    state.counts[type] = next;
-
-    updateUI();
-    generatePassword();
-}
-
-// Generate password
-function generatePassword() {
-    const chars = [];
-
-    // Guarantee requested minimums
-    Object.keys(state.counts).forEach(type => {
-        for (let i = 0; i < state.counts[type]; i++) {
-            chars.push(randomChar(pools[type]));
-        }
-    });
-
-    // Fill remaining positions
-    while (chars.length < state.length) {
-        chars.push(randomChar(allChars));
-    }
-
-    // Secure Fisher-Yates shuffle
-    for (let i = chars.length - 1; i > 0; i--) {
-        const j = secureRandom(i + 1);
-
-        [chars[i], chars[j]] = [chars[j], chars[i]];
-    }
-
-    passwordEl.textContent = chars.join('');
-
-    copyBtn.innerHTML = '<span>▣</span> Copy';
-
-    updateStrength();
-}
-
-// Approximate strength indicator
-function updateStrength() {
-    const length = state.length;
-
-    let score;
-    let label;
-    let color;
-
-    if (length < 16) {
-        score = 65;
-        label = 'GOOD';
-        color = '#fbbf24';
-    } else if (length < 24) {
-        score = 82;
-        label = 'STRONG';
-        color = '#34d399';
-    } else {
-        score = 100;
-        label = 'VERY STRONG';
-        color = '#22d3ee';
-    }
-
-    document.getElementById('strengthText').textContent = label;
-
-    const fill = document.getElementById('strengthFill');
-    fill.style.width = `${score}%`;
-    fill.style.background = color;
-}
-
-// Password length slider
-lengthInput.addEventListener('input', () => {
-    state.length = Number(lengthInput.value);
-
-    normalizeCounts();
-    updateUI();
-    generatePassword();
-});
-
-// Category +/- buttons
-document.querySelectorAll('.counter-btn').forEach(button => {
-    button.addEventListener('click', () => {
-        changeCount(
-            button.dataset.type,
-            Number(button.dataset.delta)
-        );
-    });
-});
-
-// Generate button
-document.getElementById('generateBtn').addEventListener(
-    'click',
-    generatePassword
-);
-
-// Refresh button
-document.getElementById('refreshBtn').addEventListener(
-    'click',
-    generatePassword
-);
-
-// Copy password
-copyBtn.addEventListener('click', async () => {
-    const password = passwordEl.textContent;
-
-    try {
-        await navigator.clipboard.writeText(password);
-
-        copyBtn.innerHTML = '<span>✓</span> Copied!';
-
-        setTimeout(() => {
-            copyBtn.innerHTML = '<span>▣</span> Copy';
-        }, 1800);
-
-    } catch (error) {
-        copyBtn.textContent = 'Copy unavailable';
-    }
-});
-
-// Initial setup
-updateUI();
-generatePassword();
 
 
 /* =========================================
-   ACCOUNT ORGANIZER
-   Saves account names and usernames ONLY.
+   VAULTKEY v1.3
+   PART 2 — PASSWORD GENERATOR
 ========================================= */
 
-const ACCOUNT_STORAGE_KEY = 'vaultkey_accounts_v1';
+/* PASSWORD GENERATION */
 
-let editingAccountId = null;
+function generatePassword() {
 
-// DOM elements
-const accountForm = document.getElementById('accountForm');
-const accountName = document.getElementById('accountName');
-const accountUsername = document.getElementById('accountUsername');
-const accountList = document.getElementById('accountList');
-const accountTotal = document.getElementById('accountTotal');
-const accountSubmit = document.getElementById('accountSubmit');
-const cancelEdit = document.getElementById('cancelEdit');
-
-// Load and validate stored account data
-function loadAccounts() {
-    try {
-        const data = JSON.parse(
-            localStorage.getItem(ACCOUNT_STORAGE_KEY) || '[]'
+    if (
+        !window.crypto ||
+        !crypto.getRandomValues
+    ) {
+        alert(
+            "Secure generation requires HTTPS or localhost."
         );
+        return;
+    }
 
-        if (!Array.isArray(data)) return [];
+    if (getTotalRequired() > passwordLength) {
+        alert("Character requirements exceed password length.");
+        return;
+    }
 
-        return data.filter(item =>
-            item &&
-            typeof item.id === 'string' &&
-            typeof item.name === 'string' &&
-            typeof item.username === 'string'
-        ).map(item => ({
-            id: item.id,
-            name: item.name.slice(0, 60),
-            username: item.username.slice(0, 120)
-        }));
+    try {
 
-    } catch {
-        return [];
+        const passwordCharacters = [];
+
+        // Guarantee minimum characters per category.
+
+        for (const [type, amount] of Object.entries(counts)) {
+
+            const pool = CHARACTERS[type];
+
+            for (let i = 0; i < amount; i++) {
+
+                passwordCharacters.push(
+                    pool[secureRandomInt(pool.length)]
+                );
+            }
+        }
+
+        // Fill remaining positions.
+
+        const allCharacters =
+            Object.values(CHARACTERS).join("");
+
+        while (passwordCharacters.length < passwordLength) {
+
+            passwordCharacters.push(
+                allCharacters[
+                    secureRandomInt(allCharacters.length)
+                ]
+            );
+        }
+
+        // Secure shuffle.
+
+        secureShuffle(passwordCharacters);
+
+        currentPassword = passwordCharacters.join("");
+
+        elements.password.textContent = currentPassword;
+
+        updateLengthRating();
+
+        elements.copyBtn.textContent = "▣ Copy";
+
+    } catch (error) {
+
+        console.error("Generation error:", error);
+
+        alert("Password generation failed.");
     }
 }
 
-// Save only explicitly allowed fields
-function saveAccounts(accounts) {
-    const safeData = accounts.map(item => ({
-        id: item.id,
-        name: item.name,
-        username: item.username
-    }));
+
+/* PASSWORD LENGTH */
+
+function updatePasswordLength() {
+
+    passwordLength = Math.min(
+        MAX_LENGTH,
+        Math.max(
+            MIN_LENGTH,
+            Number(elements.length.value)
+        )
+    );
+
+    elements.length.value = passwordLength;
+
+    elements.lengthValue.textContent = passwordLength;
+
+    let total = getTotalRequired();
+
+    const types = [
+        "symbols",
+        "digits",
+        "big",
+        "small"
+    ];
+
+    // Preserve minimum 2 in each category.
+
+    for (const type of types) {
+
+        while (
+            total > passwordLength &&
+            counts[type] > MIN_CATEGORY
+        ) {
+            counts[type]--;
+            total--;
+        }
+    }
+
+    updateCategoryUI();
+
+    generatePassword();
+}
+
+
+/* CATEGORY COUNTERS */
+
+function updateCategoryUI() {
+
+    elements.smallCount.textContent = counts.small;
+    elements.bigCount.textContent = counts.big;
+    elements.digitsCount.textContent = counts.digits;
+    elements.symbolsCount.textContent = counts.symbols;
+
+    const total = getTotalRequired();
+
+    elements.totalLabel.textContent =
+        `${total} / ${passwordLength}`;
+
+    elements.requirementsInfo.textContent =
+        `Minimum 2 per category · ${passwordLength - total} remaining`;
+
+    document.querySelectorAll(".counter-btn").forEach(button => {
+
+        const type = button.dataset.type;
+        const delta = Number(button.dataset.delta);
+
+        const nextValue = counts[type] + delta;
+
+        button.disabled =
+            nextValue < MIN_CATEGORY ||
+            nextValue > MAX_CATEGORY ||
+            (delta > 0 && total >= passwordLength);
+    });
+}
+
+
+/* CHANGE CATEGORY */
+
+function changeCategory(type, delta) {
+
+    if (!Object.hasOwn(counts, type)) {
+        return;
+    }
+
+    const nextValue = counts[type] + delta;
+
+    if (
+        nextValue < MIN_CATEGORY ||
+        nextValue > MAX_CATEGORY
+    ) {
+        return;
+    }
+
+    if (
+        delta > 0 &&
+        getTotalRequired() >= passwordLength
+    ) {
+        return;
+    }
+
+    counts[type] = nextValue;
+
+    updateCategoryUI();
+
+    generatePassword();
+}
+
+
+/* PASSWORD LENGTH RATING */
+
+function updateLengthRating() {
+
+    let rating;
+    let percentage;
+    let color;
+
+    if (currentPassword.length < 16) {
+
+        rating = "GOOD";
+        percentage = 35;
+        color = "#fbbf24";
+
+    } else if (currentPassword.length < 24) {
+
+        rating = "STRONG";
+        percentage = 70;
+        color = "#34d399";
+
+    } else {
+
+        rating = "VERY STRONG";
+        percentage = 100;
+        color = "#22d3ee";
+    }
+
+    elements.strengthText.textContent = rating;
+
+    elements.strengthText.style.color = color;
+
+    elements.strengthFill.style.width =
+        percentage + "%";
+
+    elements.strengthFill.style.background = color;
+}
+
+
+/* COPY PASSWORD */
+
+async function copyPassword() {
+
+    if (!currentPassword) {
+        return;
+    }
 
     try {
-        localStorage.setItem(
-            ACCOUNT_STORAGE_KEY,
-            JSON.stringify(safeData)
-        );
-        return true;
+
+        if (
+            navigator.clipboard &&
+            window.isSecureContext
+        ) {
+
+            await navigator.clipboard.writeText(currentPassword);
+
+        } else {
+
+            const temporaryInput =
+                document.createElement("textarea");
+
+            temporaryInput.value = currentPassword;
+
+            temporaryInput.style.position = "fixed";
+            temporaryInput.style.opacity = "0";
+
+            document.body.appendChild(temporaryInput);
+
+            temporaryInput.select();
+
+            const copied = document.execCommand("copy");
+
+            temporaryInput.remove();
+
+            if (!copied) {
+                throw new Error("Clipboard unavailable.");
+            }
+        }
+
+        elements.copyBtn.textContent = "✓ Copied!";
+
     } catch (error) {
-        alert('Unable to save account data in this browser.');
+
+        console.error("Clipboard error:", error);
+
+        alert("Unable to copy password. Please copy manually.");
+    }
+}
+
+
+/* =========================================
+   VAULTKEY v1.3
+   PART 3 — ACCOUNT ORGANIZER
+========================================= */
+
+/* LOAD ACCOUNTS */
+
+function loadAccounts() {
+
+    try {
+
+        const stored = localStorage.getItem(STORAGE_KEY);
+
+        if (!stored) {
+            accounts = [];
+            return;
+        }
+
+        const parsed = JSON.parse(stored);
+
+        if (!Array.isArray(parsed)) {
+            throw new Error("Invalid account data.");
+        }
+
+        accounts = parsed
+            .filter(account =>
+                account &&
+                typeof account.id === "string" &&
+                typeof account.name === "string" &&
+                typeof account.username === "string"
+            )
+            .map(account => ({
+                id: account.id,
+                name: account.name.slice(0, 60),
+                username: account.username.slice(0, 120)
+            }));
+
+    } catch (error) {
+
+        console.error("Account loading error:", error);
+
+        accounts = [];
+
+        alert("Unable to read saved account data.");
+    }
+}
+
+
+/* SAVE ACCOUNTS */
+
+function saveAccounts() {
+
+    try {
+
+        const safeAccounts = accounts.map(account => ({
+            id: account.id,
+            name: account.name,
+            username: account.username
+        }));
+
+        localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify(safeAccounts)
+        );
+
+        return true;
+
+    } catch (error) {
+
+        console.error("Account saving error:", error);
+
+        alert("Unable to save accounts. Check browser storage.");
+
         return false;
     }
 }
 
-// Reset form
-function resetAccountForm() {
-    accountForm.reset();
-    editingAccountId = null;
 
-    accountSubmit.textContent = '+ Add account';
-    cancelEdit.hidden = true;
+/* CREATE ACCOUNT ID */
+
+function createAccountId() {
+
+    if (crypto.randomUUID) {
+        return crypto.randomUUID();
+    }
+
+    const bytes = new Uint8Array(16);
+
+    crypto.getRandomValues(bytes);
+
+    return Array.from(bytes)
+        .map(byte => byte.toString(16).padStart(2, "0"))
+        .join("");
 }
 
-// Add or update account
-accountForm.addEventListener('submit', event => {
+
+/* RESET ACCOUNT FORM */
+
+function resetAccountForm() {
+
+    editingAccountId = null;
+
+    elements.accountForm.reset();
+
+    elements.accountSubmit.textContent = "+ Add account";
+
+    elements.cancelEdit.hidden = true;
+}
+
+
+/* ADD / UPDATE ACCOUNT */
+
+function handleAccountSubmit(event) {
+
     event.preventDefault();
 
-    const name = accountName.value.trim();
-    const username = accountUsername.value.trim();
+    const name = elements.accountName.value.trim();
 
-    if (!name) return;
+    const username = elements.accountUsername.value.trim();
 
-    const accounts = loadAccounts();
+    if (!name) {
+        alert("Please enter an app or service name.");
+        return;
+    }
+
+    if (
+        name.length > 60 ||
+        username.length > 120
+    ) {
+        alert("Please check the maximum field lengths.");
+        return;
+    }
+
+    const previousAccounts = accounts.map(account => ({
+        ...account
+    }));
 
     if (editingAccountId) {
 
@@ -333,236 +566,483 @@ accountForm.addEventListener('submit', event => {
             item => item.id === editingAccountId
         );
 
-        if (account) {
-            account.name = name;
-            account.username = username;
+        if (!account) {
+            resetAccountForm();
+            return;
         }
+
+        account.name = name;
+        account.username = username;
 
     } else {
 
         accounts.push({
-            id: crypto.randomUUID(),
+            id: createAccountId(),
             name,
             username
         });
-
     }
 
-    if (!saveAccounts(accounts)) return;
+    if (!saveAccounts()) {
 
-	resetAccountForm();
-	renderAccounts();
-});
+        accounts = previousAccounts;
 
-// Edit account
-function editAccount(id) {
-    const account = loadAccounts().find(
-        item => item.id === id
-    );
+        renderAccounts();
 
-    if (!account) return;
-
-    editingAccountId = id;
-
-    accountName.value = account.name;
-    accountUsername.value = account.username;
-
-    accountSubmit.textContent = 'Save changes';
-    cancelEdit.hidden = false;
-
-    accountName.focus();
-}
-
-// Delete account
-function deleteAccount(id) {
-    if (!confirm('Delete this account label?')) return;
-
-    const accounts = loadAccounts().filter(
-        item => item.id !== id
-    );
-
-    saveAccounts(accounts);
-    if (!saveAccounts(accounts)) return;
-
-    if (editingAccountId === id) {
-        resetAccountForm();
+        return;
     }
 
-    
     renderAccounts();
+
+    resetAccountForm();
 }
 
-// Render accounts safely
+
+/* RENDER ACCOUNTS */
+
 function renderAccounts() {
-    const accounts = loadAccounts();
 
-    accountList.replaceChildren();
+    elements.accountList.replaceChildren();
 
-    accountTotal.textContent =
-        `${accounts.length} account${accounts.length === 1 ? '' : 's'}`;
+    elements.accountTotal.textContent =
+        `${accounts.length} account${accounts.length === 1 ? "" : "s"}`;
 
-    if (!accounts.length) {
-        const empty = document.createElement('div');
+    if (accounts.length === 0) {
 
-        empty.className = 'empty-accounts';
-        empty.textContent = 'No accounts added yet.';
+        const empty = document.createElement("div");
 
-        accountList.appendChild(empty);
+        empty.className = "empty-accounts";
+
+        empty.textContent =
+            "No accounts saved yet. Add your first account above.";
+
+        elements.accountList.appendChild(empty);
+
         return;
     }
 
     accounts.forEach(account => {
 
-        const row = document.createElement('div');
-        row.className = 'saved-account';
+        const item = document.createElement("div");
 
-        const info = document.createElement('div');
-        info.className = 'saved-account-info';
+        item.className = "saved-account";
 
-        const name = document.createElement('strong');
+        const info = document.createElement("div");
+
+        info.className = "saved-account-info";
+
+        const name = document.createElement("strong");
+
         name.textContent = account.name;
 
-        const username = document.createElement('small');
+        const username = document.createElement("small");
+
         username.textContent =
-            account.username || 'No username added';
+            account.username || "No username saved";
 
         info.append(name, username);
 
-        const buttons = document.createElement('div');
-        buttons.className = 'account-buttons';
+        const buttons = document.createElement("div");
 
-        const edit = document.createElement('button');
-        edit.type = 'button';
-        edit.textContent = 'Edit';
-        edit.addEventListener('click', () => {
-            editAccount(account.id);
-        });
+        buttons.className = "account-buttons";
 
-        const remove = document.createElement('button');
-        remove.type = 'button';
-        remove.textContent = '×';
-        remove.className = 'delete-account';
-        remove.setAttribute('aria-label', 'Delete ' + account.name);
+        const editButton = document.createElement("button");
 
-        remove.addEventListener('click', () => {
-            deleteAccount(account.id);
-        });
+        editButton.type = "button";
+        editButton.textContent = "Edit";
+        editButton.dataset.action = "edit";
+        editButton.dataset.id = account.id;
 
-        buttons.append(edit, remove);
-        row.append(info, buttons);
+        const deleteButton = document.createElement("button");
 
-        accountList.appendChild(row);
+        deleteButton.type = "button";
+        deleteButton.textContent = "Delete";
+        deleteButton.className = "delete-account";
+        deleteButton.dataset.action = "delete";
+        deleteButton.dataset.id = account.id;
+
+        buttons.append(editButton, deleteButton);
+
+        item.append(info, buttons);
+
+        elements.accountList.appendChild(item);
     });
 }
 
-// Cancel editing
-cancelEdit.addEventListener('click', resetAccountForm);
 
-// Export account list (no passwords)
-document.getElementById('exportAccounts')
-    .addEventListener('click', () => {
+/* EDIT ACCOUNT */
 
-        const accounts = loadAccounts();
+function editAccount(id) {
 
-        const blob = new Blob(
-            [JSON.stringify(accounts, null, 2)],
-            { type: 'application/json' }
-        );
+    const account = accounts.find(
+        item => item.id === id
+    );
 
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
+    if (!account) {
+        return;
+    }
 
-        link.href = url;
-        link.download = 'vaultkey-accounts.json';
-        link.click();
+    editingAccountId = id;
 
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-    });
+    elements.accountName.value = account.name;
 
-// Clear all accounts
-document.getElementById('clearAccounts')
-    .addEventListener('click', () => {
+    elements.accountUsername.value = account.username;
 
-        if (!loadAccounts().length) return;
+    elements.accountSubmit.textContent = "Save changes";
 
-        if (!confirm('Delete ALL saved account labels?')) return;
+    elements.cancelEdit.hidden = false;
 
-        localStorage.removeItem(ACCOUNT_STORAGE_KEY);
+    elements.accountName.focus();
+}
 
-        resetAccountForm();
+
+/* DELETE ACCOUNT */
+
+function deleteAccount(id) {
+
+    const account = accounts.find(
+        item => item.id === id
+    );
+
+    if (!account) {
+        return;
+    }
+
+    if (!confirm(`Delete "${account.name}"?`)) {
+        return;
+    }
+
+    const previousAccounts = accounts;
+
+    accounts = accounts.filter(
+        item => item.id !== id
+    );
+
+    if (!saveAccounts()) {
+
+        accounts = previousAccounts;
+
         renderAccounts();
-    });
 
-// Initial account list
-renderAccounts();
+        return;
+    }
+
+    if (editingAccountId === id) {
+        resetAccountForm();
+    }
+
+    renderAccounts();
+}
+
+
+/* ACCOUNT BUTTON EVENTS */
+
+function initializeAccountEvents() {
+
+    elements.accountList.addEventListener("click", event => {
+
+        const button = event.target.closest("button[data-action]");
+
+        if (!button) {
+            return;
+        }
+
+        const id = button.dataset.id;
+
+        if (button.dataset.action === "edit") {
+            editAccount(id);
+        }
+
+        if (button.dataset.action === "delete") {
+            deleteAccount(id);
+        }
+    });
+}
+
+
+/* EXPORT ACCOUNTS AS JSON */
+
+function exportAccounts() {
+
+    if (accounts.length === 0) {
+
+        alert("There are no accounts to export.");
+
+        return;
+    }
+
+    const exportData = {
+        application: "VaultKey",
+        version: "1.3",
+        exportedAt: new Date().toISOString(),
+
+        notice:
+            "Account names and usernames only. No passwords stored.",
+
+        accounts: accounts.map(account => ({
+            name: account.name,
+            username: account.username
+        }))
+    };
+
+    const blob = new Blob(
+        [JSON.stringify(exportData, null, 2)],
+        { type: "application/json" }
+    );
+
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+
+    link.href = url;
+
+    link.download = "vaultkey-accounts.json";
+
+    document.body.appendChild(link);
+
+    link.click();
+
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+
+/* CLEAR ALL ACCOUNTS */
+
+function clearAccounts() {
+
+    if (accounts.length === 0) {
+        return;
+    }
+
+    if (!confirm(
+        "Delete ALL saved account names and usernames? This cannot be undone."
+    )) {
+        return;
+    }
+
+    const previousAccounts = accounts;
+
+    accounts = [];
+
+    if (!saveAccounts()) {
+
+        accounts = previousAccounts;
+
+        renderAccounts();
+
+        return;
+    }
+
+    resetAccountForm();
+
+    renderAccounts();
+}
 
 
 
 /* =========================================
-   VAULTKEY v1.3 — NAVIGATION
+   VAULTKEY v1.3
+   PART 4 — NAVIGATION AND INITIALIZATION
 ========================================= */
 
-const tabButtons = document.querySelectorAll('.tab-btn');
 
-const panels = document.querySelectorAll('.tab-panel');
+/* NAVIGATION TABS */
 
-function activateTab(panelId) {
-    panels.forEach(panel => {
-        const active = panel.id === panelId;
+function initializeTabs() {
 
-        panel.hidden = !active;
-        panel.classList.toggle('active', active);
-    });
+    const tabButtons = document.querySelectorAll(".tab-btn");
+
+    const panels = document.querySelectorAll(".tab-panel");
 
     tabButtons.forEach(button => {
-        const active = button.dataset.tab === panelId;
 
-        button.classList.toggle('active', active);
-        button.setAttribute('aria-selected', String(active));
+        button.addEventListener("click", () => {
+
+            const targetId = button.dataset.tab;
+
+            tabButtons.forEach(tab => {
+
+                const active = tab === button;
+
+                tab.classList.toggle("active", active);
+
+                tab.setAttribute(
+                    "aria-selected",
+                    String(active)
+                );
+            });
+
+            panels.forEach(panel => {
+
+                const active = panel.id === targetId;
+
+                panel.classList.toggle("active", active);
+
+                panel.hidden = !active;
+            });
+        });
     });
 }
 
-tabButtons.forEach(button => {
-    button.addEventListener('click', () => {
-        activateTab(button.dataset.tab);
-    });
-});
 
-// Default tab
-activateTab('generatorPanel');
-
-
-/* =========================================
-   QUICK GUIDE MODAL
-========================================= */
-
-const guideModal = document.getElementById('guideModal');
-
-const guideBtn = document.getElementById('guideBtn');
-const closeGuide = document.getElementById('closeGuide');
-const guideDone = document.getElementById('guideDone');
+/* QUICK GUIDE MODAL */
 
 function openGuide() {
-    if (!guideModal.open) {
-        guideModal.showModal();
+
+    if (!elements.guideModal.open) {
+
+        elements.guideModal.showModal();
     }
 }
 
-function hideGuide() {
-    if (guideModal.open) {
-        guideModal.close();
+
+function closeGuide() {
+
+    if (elements.guideModal.open) {
+
+        elements.guideModal.close();
     }
 }
 
-guideBtn.addEventListener('click', openGuide);
-closeGuide.addEventListener('click', hideGuide);
-guideDone.addEventListener('click', hideGuide);
 
-// Native dialog handles Escape automatically
-// Clicking outside the dialog closes it
-guideModal.addEventListener('click', event => {
-    if (event.target === guideModal) {
-        hideGuide();
+/* INITIALIZE APPLICATION */
+
+function initializeVaultKey() {
+
+    // Check required HTML elements.
+
+    if (!checkElements()) {
+        return;
     }
-});
+
+    // Load saved account labels.
+
+    loadAccounts();
+
+    renderAccounts();
+
+    // Initialize password length.
+
+    elements.length.value = passwordLength;
+
+    elements.lengthValue.textContent = passwordLength;
+
+    updateCategoryUI();
+
+    // Initialize navigation.
+
+    initializeTabs();
+
+    // Initialize account interactions.
+
+    initializeAccountEvents();
+
+    // Generator is the default screen.
+
+    document.querySelectorAll(".tab-panel").forEach(panel => {
+
+        const active = panel.id === "generatorPanel";
+
+        panel.hidden = !active;
+
+        panel.classList.toggle("active", active);
+    });
+
+    // Password generation.
+
+    elements.generateBtn.addEventListener(
+        "click",
+        generatePassword
+    );
+
+    elements.refreshBtn.addEventListener(
+        "click",
+        generatePassword
+    );
+
+    elements.copyBtn.addEventListener(
+        "click",
+        copyPassword
+    );
+
+    elements.length.addEventListener(
+        "input",
+        updatePasswordLength
+    );
+
+    // Category counters.
+
+    document.querySelectorAll(".counter-btn").forEach(button => {
+
+        button.addEventListener("click", () => {
+
+            changeCategory(
+                button.dataset.type,
+                Number(button.dataset.delta)
+            );
+        });
+    });
+
+    // Account organizer.
+
+    elements.accountForm.addEventListener(
+        "submit",
+        handleAccountSubmit
+    );
+
+    elements.cancelEdit.addEventListener(
+        "click",
+        resetAccountForm
+    );
+
+    elements.exportAccounts.addEventListener(
+        "click",
+        exportAccounts
+    );
+
+    elements.clearAccounts.addEventListener(
+        "click",
+        clearAccounts
+    );
+
+    // Quick guide.
+
+    elements.guideBtn.addEventListener(
+        "click",
+        openGuide
+    );
+
+    elements.closeGuide.addEventListener(
+        "click",
+        closeGuide
+    );
+
+    elements.guideDone.addEventListener(
+        "click",
+        closeGuide
+    );
+
+    // Generate initial password.
+
+    generatePassword();
+
+    console.info("VaultKey v1.3 initialized successfully.");
+}
+
+
+/* START APPLICATION */
+
+if (document.readyState === "loading") {
+
+    document.addEventListener(
+        "DOMContentLoaded",
+        initializeVaultKey
+    );
+
+} else {
+
+    initializeVaultKey();
+}
 
