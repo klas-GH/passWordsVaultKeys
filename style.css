@@ -661,3 +661,388 @@ body {
     }
 }
 
+
+
+/* =========================================
+   VAULTKEY v1.3 — APP LAYOUT
+========================================= */
+
+html,
+body {
+    width: 100%;
+    min-height: 100%;
+}
+
+body {
+    min-height: 100vh;
+    min-height: 100dvh;
+}
+
+/* Main app */
+
+.app {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+/* Header */
+
+.header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.brand {
+    flex: 1;
+    min-width: 0;
+}
+
+.guide-btn {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--cyan);
+    font-size: 19px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.guide-btn:hover {
+    background: #334155;
+}
+
+/* Navigation */
+
+.app-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 5px;
+    background: #080d18;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 15px;
+}
+
+.tab-btn {
+    padding: 10px 5px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.tab-btn.active {
+    background: #6366f1;
+    color: white;
+}
+
+.tab-btn:hover:not(.active) {
+    background: var(--surface);
+}
+
+/* Panels */
+
+.tab-panel {
+    display: none;
+    min-height: 0;
+}
+
+.tab-panel.active {
+    display: block;
+}
+
+.tab-panel[hidden] {
+    display: none !important;
+}
+
+/* Account panel gets its own scroll */
+#accountsPanel {
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #475569 transparent;
+    padding-right: 3px;
+}
+
+/* Generator spacing */
+
+#generatorPanel .generate-btn {
+    margin-top: 15px;
+}
+
+/* Settings */
+
+#settingsPanel .settings-section,
+#settingsPanel .categories-section,
+#settingsPanel .strength-section {
+    margin-top: 17px;
+}
+
+/* Footer */
+
+.app-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 14px;
+    color: #64748b;
+    font-size: 10px;
+}
+
+.version-label {
+    flex-shrink: 0;
+    color: #94a3b8;
+}
+
+.privacy-label {
+    text-align: right;
+}
+
+/* =========================================
+   QUICK GUIDE MODAL
+========================================= */
+
+.guide-modal {
+    width: min(500px, calc(100% - 28px));
+    max-height: min(80dvh, 650px);
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--panel);
+    color: var(--text);
+    box-shadow: 0 25px 100px #000b;
+}
+
+.guide-modal::backdrop {
+    background: #020617cc;
+    backdrop-filter: blur(5px);
+}
+
+.guide-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 19px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+}
+
+.guide-header h2 {
+    font-size: 18px;
+}
+
+.guide-header p {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.close-guide {
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 8px;
+    background: var(--surface);
+    color: white;
+    font-size: 23px;
+    cursor: pointer;
+}
+
+.guide-content {
+    padding: 18px;
+    overflow-y: auto;
+    max-height: calc(80dvh - 125px);
+    overscroll-behavior: contain;
+}
+
+.guide-content section {
+    margin-bottom: 22px;
+}
+
+.guide-content h3 {
+    font-size: 14px;
+    margin-bottom: 9px;
+    color: var(--cyan);
+}
+
+.guide-content p,
+.guide-content li {
+    font-size: 12px;
+    line-height: 1.7;
+    color: #cbd5e1;
+}
+
+.guide-content ul {
+    padding-left: 20px;
+    margin-top: 7px;
+}
+
+.guide-footer {
+    padding: 13px 18px;
+    border-top: 1px solid var(--border);
+}
+
+.guide-footer button {
+    width: 100%;
+    padding: 11px;
+    border: none;
+    border-radius: 9px;
+    background: #6366f1;
+    color: white;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+/* =========================================
+   VIEWPORT FIT
+========================================= */
+
+@media (min-width: 700px) {
+    body {
+        height: 100dvh;
+        overflow: hidden;
+        align-items: center;
+        padding: 12px;
+    }
+
+    .app {
+        height: calc(100dvh - 24px);
+        max-height: 850px;
+        overflow: hidden;
+    }
+
+    #generatorPanel,
+    #settingsPanel {
+        overflow-y: auto;
+        scrollbar-width: thin;
+    }
+
+    .app-footer {
+        flex-shrink: 0;
+    }
+}
+
+/* Short desktop screens */
+
+@media (min-width: 700px) and (max-height: 750px) {
+    .app {
+        padding: 12px 20px;
+    }
+
+    .header {
+        margin-bottom: 9px;
+    }
+
+    .app-tabs {
+        margin-bottom: 9px;
+    }
+
+    #settingsPanel .settings-section,
+    #settingsPanel .categories-section,
+    #settingsPanel .strength-section {
+        margin-top: 11px;
+    }
+
+    #generatorPanel .password-section {
+        padding: 11px;
+    }
+
+    #generatorPanel .password {
+        min-height: 30px;
+        margin: 5px 0;
+        font-size: 16px;
+    }
+
+    #generatorPanel .generate-btn {
+        margin-top: 10px;
+        padding: 11px;
+    }
+
+    .app-footer {
+        padding-top: 8px;
+    }
+}
+
+/* Phones and tablets */
+
+@media (max-width: 699px) {
+    body {
+        min-height: 100dvh;
+        overflow-x: hidden;
+        overflow-y: auto;
+        align-items: flex-start;
+        padding: 10px;
+    }
+
+    .app {
+        margin: 0 auto;
+    }
+
+    .tab-panel {
+        overflow: visible;
+    }
+
+    #accountsPanel {
+        max-height: 55dvh;
+    }
+}
+
+/* Accessibility */
+
+.tab-btn:focus-visible,
+.guide-btn:focus-visible,
+.guide-modal button:focus-visible,
+.account-form button:focus-visible {
+    outline: 2px solid var(--cyan);
+    outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition: none !important;
+    }
+}
+
+.app {
+    display: flex;
+    flex-direction: column;
+}
+
+.tab-panel.active {
+    display: block;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+@media (max-width: 699px) {
+    .app {
+        height: auto;
+        max-height: none;
+    }
+
+    .tab-panel.active {
+        flex: none;
+        overflow: visible;
+    }
+}
+
+

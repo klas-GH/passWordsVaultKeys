@@ -295,10 +295,16 @@ function saveAccounts(accounts) {
         username: item.username
     }));
 
-    localStorage.setItem(
-        ACCOUNT_STORAGE_KEY,
-        JSON.stringify(safeData)
-    );
+    try {
+        localStorage.setItem(
+            ACCOUNT_STORAGE_KEY,
+            JSON.stringify(safeData)
+        );
+        return true;
+    } catch (error) {
+        alert('Unable to save account data in this browser.');
+        return false;
+    }
 }
 
 // Reset form
@@ -342,9 +348,10 @@ accountForm.addEventListener('submit', event => {
 
     }
 
-    saveAccounts(accounts);
-    resetAccountForm();
-    renderAccounts();
+    if (!saveAccounts(accounts)) return;
+
+	resetAccountForm();
+	renderAccounts();
 });
 
 // Edit account
@@ -375,11 +382,13 @@ function deleteAccount(id) {
     );
 
     saveAccounts(accounts);
+    if (!saveAccounts(accounts)) return;
 
     if (editingAccountId === id) {
         resetAccountForm();
     }
 
+    
     renderAccounts();
 }
 
@@ -486,4 +495,74 @@ document.getElementById('clearAccounts')
 
 // Initial account list
 renderAccounts();
+
+
+
+/* =========================================
+   VAULTKEY v1.3 — NAVIGATION
+========================================= */
+
+const tabButtons = document.querySelectorAll('.tab-btn');
+
+const panels = document.querySelectorAll('.tab-panel');
+
+function activateTab(panelId) {
+    panels.forEach(panel => {
+        const active = panel.id === panelId;
+
+        panel.hidden = !active;
+        panel.classList.toggle('active', active);
+    });
+
+    tabButtons.forEach(button => {
+        const active = button.dataset.tab === panelId;
+
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-selected', String(active));
+    });
+}
+
+tabButtons.forEach(button => {
+    button.addEventListener('click', () => {
+        activateTab(button.dataset.tab);
+    });
+});
+
+// Default tab
+activateTab('generatorPanel');
+
+
+/* =========================================
+   QUICK GUIDE MODAL
+========================================= */
+
+const guideModal = document.getElementById('guideModal');
+
+const guideBtn = document.getElementById('guideBtn');
+const closeGuide = document.getElementById('closeGuide');
+const guideDone = document.getElementById('guideDone');
+
+function openGuide() {
+    if (!guideModal.open) {
+        guideModal.showModal();
+    }
+}
+
+function hideGuide() {
+    if (guideModal.open) {
+        guideModal.close();
+    }
+}
+
+guideBtn.addEventListener('click', openGuide);
+closeGuide.addEventListener('click', hideGuide);
+guideDone.addEventListener('click', hideGuide);
+
+// Native dialog handles Escape automatically
+// Clicking outside the dialog closes it
+guideModal.addEventListener('click', event => {
+    if (event.target === guideModal) {
+        hideGuide();
+    }
+});
 

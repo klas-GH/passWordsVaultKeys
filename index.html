@@ -15,14 +15,65 @@
 <main class="app">
 
     <header class="header">
-        <div class="logo">🔐</div>
-        <div>
-            <h1>VaultKey</h1>
-            <p>Your secure password generator</p>
-        </div>
-    </header>
+    <div class="logo">🔐</div>
 
-    
+    <div class="brand">
+        <h1>VaultKey</h1>
+        <p>Your secure password generator</p>
+    </div>
+
+    <button
+        type="button"
+        id="guideBtn"
+        class="guide-btn"
+        aria-label="Open quick guide"
+        title="Quick guide"
+    >?</button>
+</header>
+
+<nav class="app-tabs" aria-label="Main navigation">
+    <button class="tab-btn active" data-tab="generatorPanel">
+        <span>🔑</span> Generator
+    </button>
+
+    <button class="tab-btn" data-tab="accountsPanel">
+        <span>👤</span> Accounts
+    </button>
+
+    <button class="tab-btn" data-tab="settingsPanel">
+        <span>⚙</span> Settings
+    </button>
+</nav>
+
+
+<section class="tab-panel active" id="generatorPanel">
+    <!-- Existing password-section -->
+<section class="password-section">
+        <div class="section-label">
+            <span>YOUR PASSWORD</span>
+            <span class="secure-label">● SECURE</span>
+        </div>
+
+        <div class="password" id="password">Generating...</div>
+
+        <div class="password-actions">
+            <button class="copy-btn" id="copyBtn">
+                <span>▣</span> Copy
+            </button>
+            <button class="refresh-btn" id="refreshBtn" title="Generate new password">
+                ↻
+            </button>
+        </div>
+    </section>
+    <!-- Existing generate-btn -->
+    <button class="generate-btn" id="generateBtn">
+        <span>↻</span> Generate password
+    </button>
+</section>
+
+
+<section class="tab-panel" id="accountsPanel" hidden>
+    <!-- Existing accounts-section and all its contents -->
 <!-- ACCOUNT ORGANIZER -->
 <section class="accounts-section">
 
@@ -83,25 +134,13 @@
 </section>
 
 
-    <section class="password-section">
-        <div class="section-label">
-            <span>YOUR PASSWORD</span>
-            <span class="secure-label">● SECURE</span>
-        </div>
 
-        <div class="password" id="password">Generating...</div>
+</section>
 
-        <div class="password-actions">
-            <button class="copy-btn" id="copyBtn">
-                <span>▣</span> Copy
-            </button>
-            <button class="refresh-btn" id="refreshBtn" title="Generate new password">
-                ↻
-            </button>
-        </div>
-    </section>
 
-    <section class="settings-section">
+<section class="tab-panel" id="settingsPanel" hidden>
+    <!-- Existing settings-section -->
+<section class="settings-section">
 
         <div class="section-heading">
             <h2>Password length</h2>
@@ -122,8 +161,8 @@
         </div>
 
     </section>
-
-    <section class="categories-section">
+    <!-- Existing categories-section -->
+<section class="categories-section">
 
         <div class="section-heading">
             <h2>Character requirements</h2>
@@ -199,24 +238,117 @@
         </p>
 
     </section>
-
-    <section class="strength-section">
+    <!-- Existing strength-section -->
+<section class="strength-section">
         <div class="strength-info">
-            <span>Password strength</span>
+            <span>Length rating</span>
             <strong id="strengthText">STRONG</strong>
         </div>
         <div class="strength-bar">
             <div class="strength-fill" id="strengthFill"></div>
         </div>
     </section>
+</section>
+    
 
-    <button class="generate-btn" id="generateBtn">
-        <span>↻</span> Generate password
-    </button>
+    
 
-    <footer>
-        <span>🔒</span> Generated locally · Never stored or transmitted
-    </footer>
+    
+
+    
+
+    
+
+
+
+
+
+
+
+
+
+
+    <footer class="app-footer">
+    <span class="version-label">VaultKey v1.3</span>
+    <span class="privacy-label">🔒 Generated locally · No password storage</span>
+</footer>
+
+
+<dialog id="guideModal" class="guide-modal">
+
+    <div class="guide-header">
+        <div>
+            <h2>VaultKey Quick Guide</h2>
+            <p>Everything you need to know</p>
+        </div>
+
+        <button id="closeGuide" class="close-guide"
+                aria-label="Close guide">×</button>
+    </div>
+
+    <div class="guide-content">
+
+        <section>
+            <h3>🔑 1. Password Generator</h3>
+            <p>Generate secure random passwords locally in your browser.</p>
+            <ul>
+                <li>Choose a password length between 12 and 32.</li>
+                <li>Generate or regenerate passwords.</li>
+                <li>Copy passwords with one click.</li>
+                <li>Passwords are never saved in account storage.</li>
+            </ul>
+        </section>
+
+        <section>
+            <h3>⚙ 2. Character Requirements</h3>
+            <p>Customize the minimum number of characters:</p>
+            <ul>
+                <li>Lowercase letters: a–z</li>
+                <li>Uppercase letters: A–Z</li>
+                <li>Numbers: 0–9</li>
+                <li>Symbols: punctuation characters</li>
+            </ul>
+            <p>Each category has a minimum of 2. The combined
+            requirements cannot exceed the password length.</p>
+        </section>
+
+        <section>
+            <h3>👤 3. Account Organizer</h3>
+            <ul>
+                <li>Add applications and services.</li>
+                <li>Optionally save usernames or email addresses.</li>
+                <li>Edit and delete account labels.</li>
+                <li>Export your account list as JSON.</li>
+                <li>Clear all saved account information.</li>
+            </ul>
+        </section>
+
+        <section>
+            <h3>🔒 4. Privacy & Security</h3>
+            <ul>
+                <li>Password generation uses browser cryptography.</li>
+                <li>Passwords are not stored or transmitted.</li>
+                <li>Account labels are stored in browser localStorage.</li>
+                <li>Account labels and usernames are not encrypted.</li>
+                <li>No password history is maintained.</li>
+            </ul>
+        </section>
+
+        <section>
+            <h3>📊 5. Password Rating</h3>
+            <p>The current rating is based on password length only.
+            It is an approximate indicator, not a complete
+            entropy or security assessment.</p>
+        </section>
+
+    </div>
+
+    <div class="guide-footer">
+        <button id="guideDone">Got it!</button>
+    </div>
+
+</dialog>
+
 
 </main>
 
