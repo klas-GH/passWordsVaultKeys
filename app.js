@@ -242,3 +242,248 @@ copyBtn.addEventListener('click', async () => {
 // Initial setup
 updateUI();
 generatePassword();
+
+
+/* =========================================
+   ACCOUNT ORGANIZER
+   Saves account names and usernames ONLY.
+========================================= */
+
+const ACCOUNT_STORAGE_KEY = 'vaultkey_accounts_v1';
+
+let editingAccountId = null;
+
+// DOM elements
+const accountForm = document.getElementById('accountForm');
+const accountName = document.getElementById('accountName');
+const accountUsername = document.getElementById('accountUsername');
+const accountList = document.getElementById('accountList');
+const accountTotal = document.getElementById('accountTotal');
+const accountSubmit = document.getElementById('accountSubmit');
+const cancelEdit = document.getElementById('cancelEdit');
+
+// Load and validate stored account data
+function loadAccounts() {
+    try {
+        const data = JSON.parse(
+            localStorage.getItem(ACCOUNT_STORAGE_KEY) || '[]'
+        );
+
+        if (!Array.isArray(data)) return [];
+
+        return data.filter(item =>
+            item &&
+            typeof item.id === 'string' &&
+            typeof item.name === 'string' &&
+            typeof item.username === 'string'
+        ).map(item => ({
+            id: item.id,
+            name: item.name.slice(0, 60),
+            username: item.username.slice(0, 120)
+        }));
+
+    } catch {
+        return [];
+    }
+}
+
+// Save only explicitly allowed fields
+function saveAccounts(accounts) {
+    const safeData = accounts.map(item => ({
+        id: item.id,
+        name: item.name,
+        username: item.username
+    }));
+
+    localStorage.setItem(
+        ACCOUNT_STORAGE_KEY,
+        JSON.stringify(safeData)
+    );
+}
+
+// Reset form
+function resetAccountForm() {
+    accountForm.reset();
+    editingAccountId = null;
+
+    accountSubmit.textContent = '+ Add account';
+    cancelEdit.hidden = true;
+}
+
+// Add or update account
+accountForm.addEventListener('submit', event => {
+    event.preventDefault();
+
+    const name = accountName.value.trim();
+    const username = accountUsername.value.trim();
+
+    if (!name) return;
+
+    const accounts = loadAccounts();
+
+    if (editingAccountId) {
+
+        const account = accounts.find(
+            item => item.id === editingAccountId
+        );
+
+        if (account) {
+            account.name = name;
+            account.username = username;
+        }
+
+    } else {
+
+        accounts.push({
+            id: crypto.randomUUID(),
+            name,
+            username
+        });
+
+    }
+
+    saveAccounts(accounts);
+    resetAccountForm();
+    renderAccounts();
+});
+
+// Edit account
+function editAccount(id) {
+    const account = loadAccounts().find(
+        item => item.id === id
+    );
+
+    if (!account) return;
+
+    editingAccountId = id;
+
+    accountName.value = account.name;
+    accountUsername.value = account.username;
+
+    accountSubmit.textContent = 'Save changes';
+    cancelEdit.hidden = false;
+
+    accountName.focus();
+}
+
+// Delete account
+function deleteAccount(id) {
+    if (!confirm('Delete this account label?')) return;
+
+    const accounts = loadAccounts().filter(
+        item => item.id !== id
+    );
+
+    saveAccounts(accounts);
+
+    if (editingAccountId === id) {
+        resetAccountForm();
+    }
+
+    renderAccounts();
+}
+
+// Render accounts safely
+function renderAccounts() {
+    const accounts = loadAccounts();
+
+    accountList.replaceChildren();
+
+    accountTotal.textContent =
+        `${accounts.length} account${accounts.length === 1 ? '' : 's'}`;
+
+    if (!accounts.length) {
+        const empty = document.createElement('div');
+
+        empty.className = 'empty-accounts';
+        empty.textContent = 'No accounts added yet.';
+
+        accountList.appendChild(empty);
+        return;
+    }
+
+    accounts.forEach(account => {
+
+        const row = document.createElement('div');
+        row.className = 'saved-account';
+
+        const info = document.createElement('div');
+        info.className = 'saved-account-info';
+
+        const name = document.createElement('strong');
+        name.textContent = account.name;
+
+        const username = document.createElement('small');
+        username.textContent =
+            account.username || 'No username added';
+
+        info.append(name, username);
+
+        const buttons = document.createElement('div');
+        buttons.className = 'account-buttons';
+
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.textContent = 'Edit';
+        edit.addEventListener('click', () => {
+            editAccount(account.id);
+        });
+
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.textContent = '×';
+        remove.className = 'delete-account';
+        remove.setAttribute('aria-label', 'Delete ' + account.name);
+
+        remove.addEventListener('click', () => {
+            deleteAccount(account.id);
+        });
+
+        buttons.append(edit, remove);
+        row.append(info, buttons);
+
+        accountList.appendChild(row);
+    });
+}
+
+// Cancel editing
+cancelEdit.addEventListener('click', resetAccountForm);
+
+// Export account list (no passwords)
+document.getElementById('exportAccounts')
+    .addEventListener('click', () => {
+
+        const accounts = loadAccounts();
+
+        const blob = new Blob(
+            [JSON.stringify(accounts, null, 2)],
+            { type: 'application/json' }
+        );
+
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+
+        link.href = url;
+        link.download = 'vaultkey-accounts.json';
+        link.click();
+
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+// Clear all accounts
+document.getElementById('clearAccounts')
+    .addEventListener('click', () => {
+
+        if (!loadAccounts().length) return;
+
+        if (!confirm('Delete ALL saved account labels?')) return;
+
+        localStorage.removeItem(ACCOUNT_STORAGE_KEY);
+
+        resetAccountForm();
+        renderAccounts();
+    });
+
+// Initial account list
+renderAccounts();
+

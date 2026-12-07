@@ -422,3 +422,147 @@ footer {
         margin: 0 auto;
     }
 }
+
+
+/* ACCOUNT ORGANIZER */
+
+.accounts-section {
+    margin-top: 20px;
+    padding-top: 17px;
+    border-top: 1px solid var(--border);
+}
+
+.account-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.account-form input {
+    width: 100%;
+    min-width: 0;
+    padding: 11px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #080d18;
+    color: var(--text);
+    font-size: 12px;
+    outline: none;
+}
+
+.account-form input:focus {
+    border-color: var(--accent);
+}
+
+.account-form input::placeholder {
+    color: #64748b;
+}
+
+.add-account-btn,
+.cancel-edit-btn {
+    border: none;
+    border-radius: 9px;
+    padding: 11px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.add-account-btn {
+    background: #6366f1;
+    color: white;
+}
+
+.cancel-edit-btn {
+    background: #334155;
+    color: white;
+}
+
+.account-list {
+    display: grid;
+    gap: 7px;
+    margin-top: 12px;
+}
+
+.saved-account {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 11px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+.saved-account-info {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.saved-account-info strong {
+    font-size: 12px;
+}
+
+.saved-account-info small {
+    color: var(--muted);
+    font-size: 10px;
+    overflow-wrap: anywhere;
+}
+
+.account-buttons {
+    display: flex;
+    gap: 5px;
+}
+
+.account-buttons button {
+    border: 1px solid var(--border);
+    background: #334155;
+    color: white;
+    padding: 7px 9px;
+    border-radius: 7px;
+    cursor: pointer;
+}
+
+.account-buttons .delete-account {
+    color: #fca5a5;
+}
+
+.account-actions {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 10px;
+}
+
+.account-actions button {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 11px;
+    cursor: pointer;
+    padding: 5px;
+}
+
+.storage-note {
+    color: #64748b;
+    font-size: 10px;
+    margin-top: 10px;
+    text-align: center;
+}
+
+.empty-accounts {
+    color: var(--muted);
+    font-size: 11px;
+    text-align: center;
+    padding: 15px 5px;
+}
+
+@media (max-width: 380px) {
+    .account-form {
+        grid-template-columns: 1fr;
+    }
+}
+
+

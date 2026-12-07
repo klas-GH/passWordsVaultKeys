@@ -22,6 +22,67 @@
         </div>
     </header>
 
+    
+<!-- ACCOUNT ORGANIZER -->
+<section class="accounts-section">
+
+    <div class="section-heading">
+        <h2>My accounts</h2>
+        <span class="total-label" id="accountTotal">0 accounts</span>
+    </div>
+
+    <form id="accountForm" class="account-form">
+
+        <input
+            type="text"
+            id="accountName"
+            placeholder="App / Service (e.g. GitHub)"
+            maxlength="60"
+            required
+        >
+
+        <input
+            type="text"
+            id="accountUsername"
+            placeholder="Email / Username (optional)"
+            maxlength="120"
+        >
+
+        <button type="submit" class="add-account-btn" id="accountSubmit">
+            + Add account
+        </button>
+
+        <button
+            type="button"
+            class="cancel-edit-btn"
+            id="cancelEdit"
+            hidden
+        >
+            Cancel edit
+        </button>
+
+    </form>
+
+    <div class="account-list" id="accountList"></div>
+
+    <div class="account-actions">
+        <button type="button" id="exportAccounts">
+            ↓ Export list
+        </button>
+
+        <button type="button" id="clearAccounts">
+            Clear all
+        </button>
+    </div>
+
+    <p class="storage-note">
+        <span>🔒</span>
+        Only account labels and usernames are saved. Never passwords.
+    </p>
+
+</section>
+
+
     <section class="password-section">
         <div class="section-label">
             <span>YOUR PASSWORD</span>
