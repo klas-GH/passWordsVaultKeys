@@ -1,0 +1,133 @@
+import { JSDOM } from "jsdom";
+import fs from "fs";
+import path from "path";
+
+const html = fs.readFileSync(path.resolve(__dirname, "..", "index.html"), "utf8");
+const appSource = fs.readFileSync(path.resolve(__dirname, "..", "app.js"), "utf8");
+
+const dom = new JSDOM(html, {
+
+    url: "http://localhost/",
+
+    runScripts: "dangerously",
+
+    resources: "usable"
+
+});
+
+// Inject app.js into the jsdom window so its functions are defined.
+
+const script = dom.window.document.createElement("script");
+
+script.textContent = appSource;
+
+dom.window.document.body.appendChild(script);
+
+// Expose the jsdom window as the vitest global window/document.
+
+global.window = dom.window;
+
+global.document = dom.window.document;
+
+global.navigator = dom.window.navigator;
+
+global.Element = dom.window.Element;
+
+global.HTMLElement = dom.window.HTMLElement;
+
+global.HTMLButtonElement = dom.window.HTMLButtonElement;
+
+global.HTMLInputElement = dom.window.HTMLInputElement;
+
+global.HTMLSelectElement = dom.window.HTMLSelectElement;
+
+global.HTMLDialogElement = dom.window.HTMLDialogElement;
+
+global.Node = dom.window.Node;
+
+global.URL = dom.window.URL;
+
+global.URL.createObjectURL = dom.window.URL.createObjectURL;
+
+global.URL.revokeObjectURL = dom.window.URL.revokeObjectURL;
+
+// Mock Web Crypto subtle for vault encryption tests (deterministic,
+// password-dependent XOR so a wrong password yields garbage).
+
+let lastPassword = "";
+
+const encoder = new TextEncoder();
+
+const decoder = new TextDecoder();
+
+dom.window.TextEncoder = TextEncoder;
+
+dom.window.TextDecoder = TextDecoder;
+
+const subtleMock = {
+
+    async importKey(type, keyData) {
+
+        if (type === "raw" && keyData) {
+
+            try {
+
+                lastPassword = decoder.decode(new Uint8Array(Array.from(keyData)));
+
+            } catch {}
+
+        }
+
+        return {};
+
+    },
+
+    async deriveKey() {
+
+        return {};
+
+    },
+
+    async encrypt(algorithm, key, data) {
+
+        const bytes = new Uint8Array(data);
+
+        const out = new Uint8Array(bytes.length);
+
+        const pw = encoder.encode(lastPassword);
+
+        for (let i = 0; i < bytes.length; i++) {
+
+            out[i] = bytes[i] ^ pw[i % pw.length] ^ 0x5a;
+
+        }
+
+        return out.buffer;
+
+    },
+
+    async decrypt(algorithm, key, data) {
+
+        const bytes = new Uint8Array(data);
+
+        const out = new Uint8Array(bytes.length);
+
+        const pw = encoder.encode(lastPassword);
+
+        for (let i = 0; i < bytes.length; i++) {
+
+            out[i] = bytes[i] ^ pw[i % pw.length] ^ 0x5a;
+
+        }
+
+        return out.buffer;
+
+    }
+
+};
+
+if (!dom.window.crypto.subtle) {
+
+    dom.window.crypto.subtle = subtleMock;
+
+}

@@ -30,6 +30,14 @@ let counts = {
 };
 let currentPassword = "";
 
+let passwordVisible = false;
+
+let vaultPassword = null;
+
+let vaultKey = null;
+
+let vaultLocked = false;
+
 let accounts = [];
 
 let editingAccountId = null;
@@ -41,6 +49,7 @@ const $ = id => document.getElementById(id);
 const elements = {
     password: $("password"),
     copyBtn: $("copyBtn"),
+    toggleVisibilityBtn: $("toggleVisibilityBtn"),
     refreshBtn: $("refreshBtn"),
     generateBtn: $("generateBtn"),
 
@@ -74,7 +83,13 @@ const elements = {
     guideBtn: $("guideBtn"),
     guideModal: $("guideModal"),
     closeGuide: $("closeGuide"),
-    guideDone: $("guideDone")
+    guideDone: $("guideDone"),
+
+    vaultSetBtn: $("vaultSetBtn"),
+    vaultUnlockBtn: $("vaultUnlockBtn"),
+    vaultLockBtn: $("vaultLockBtn"),
+    vaultPasswordInput: $("vaultPasswordInput"),
+    vaultStatus: $("vaultStatus")
 
 };
 
@@ -153,6 +168,249 @@ function getTotalRequired() {
 
 
 /* =========================================
+   VAULTKEY v1.5
+   VAULT ENCRYPTION (Web Crypto API)
+========================================= */
+
+const VAULT_STORAGE_KEY = "vaultkey_accounts_v1";
+const VAULT_HAS_KEY = "vaultkey_has_vault_v1";
+
+function hexToBytes(hex) {
+
+    return new Uint8Array(hex.match(/.{1,2}/g).map(byte => parseInt(byte, 16)));
+}
+
+function bytesToHex(bytes) {
+
+    return Array.from(bytes)
+        .map(byte => byte.toString(16).padStart(2, "0"))
+        .join("");
+}
+
+async function deriveKey(password, salt) {
+
+    const keyMaterial = await crypto.subtle.importKey(
+        "raw",
+        new TextEncoder().encode(password),
+        "PBKDF2",
+        false,
+        ["deriveKey"]
+    );
+
+    return crypto.subtle.deriveKey(
+        {
+            name: "PBKDF2",
+            salt: salt,
+            iterations: 100000,
+            hash: "SHA-256"
+        },
+        keyMaterial,
+        { name: "AES-GCM", length: 256 },
+        false,
+        ["encrypt", "decrypt"]
+    );
+}
+
+async function encryptAccounts(accountsList, password) {
+
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+
+    const key = await deriveKey(password, salt);
+
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+
+    const encoder = new TextEncoder();
+
+    const data = encoder.encode(JSON.stringify(accountsList));
+
+    const ciphertext = await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv: iv },
+        key,
+        data
+    );
+
+    return JSON.stringify({
+        salt: bytesToHex(salt),
+        iv: bytesToHex(iv),
+        ciphertext: bytesToHex(new Uint8Array(ciphertext))
+    });
+}
+
+async function decryptAccounts(encryptedJson, password) {
+
+    const parsed = JSON.parse(encryptedJson);
+
+    const salt = hexToBytes(parsed.salt);
+
+    const iv = hexToBytes(parsed.iv);
+
+    const ciphertext = hexToBytes(parsed.ciphertext);
+
+    const key = await deriveKey(password, salt);
+
+    const decrypted = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: iv },
+        key,
+        ciphertext
+    );
+
+    return JSON.parse(new TextDecoder().decode(decrypted));
+}
+
+async function setVaultPassword(password) {
+
+    const encrypted = await encryptAccounts(accounts, password);
+
+    localStorage.setItem(VAULT_STORAGE_KEY, encrypted);
+
+    localStorage.setItem(VAULT_HAS_KEY, "1");
+
+    vaultPassword = password;
+
+    vaultKey = await deriveKey(password, crypto.getRandomValues(new Uint8Array(16)));
+
+    vaultLocked = false;
+
+    return true;
+}
+
+async function unlockVault(password) {
+
+    const stored = localStorage.getItem(VAULT_STORAGE_KEY);
+
+    if (!stored) {
+
+        vaultLocked = false;
+
+        return true;
+    }
+
+    try {
+
+        const decrypted = await decryptAccounts(stored, password);
+
+        accounts = decrypted
+            .filter(account =>
+                account &&
+                typeof account.id === "string" &&
+                typeof account.name === "string" &&
+                typeof account.username === "string"
+            )
+            .map(account => ({
+                id: account.id,
+                name: account.name.slice(0, 60),
+                username: account.username.slice(0, 120)
+            }));
+
+        vaultPassword = password;
+
+        vaultLocked = false;
+
+        renderAccounts();
+
+        return true;
+
+    } catch (error) {
+
+        console.error("Vault unlock error:", error);
+
+        vaultLocked = true;
+
+        return false;
+    }
+}
+
+function lockVault() {
+
+    vaultPassword = null;
+
+    vaultKey = null;
+
+    vaultLocked = true;
+
+    accounts = [];
+
+    renderAccounts();
+
+    updateVaultUI();
+}
+
+async function saveAccountsEncrypted() {
+
+    if (!vaultPassword) {
+
+        localStorage.setItem(
+            VAULT_STORAGE_KEY,
+            JSON.stringify(accounts)
+        );
+
+        localStorage.removeItem(VAULT_HAS_KEY);
+
+        return true;
+    }
+
+    const encrypted = await encryptAccounts(accounts, vaultPassword);
+
+    localStorage.setItem(VAULT_STORAGE_KEY, encrypted);
+
+    localStorage.setItem(VAULT_HAS_KEY, "1");
+
+    return true;
+}
+
+function updateVaultUI() {
+
+    if (!elements.vaultStatus) return;
+
+    if (vaultLocked) {
+
+        elements.vaultStatus.textContent = "Vault: locked";
+
+        elements.vaultStatus.style.color = "#f87171";
+
+        elements.vaultSetBtn.hidden = false;
+
+        elements.vaultUnlockBtn.hidden = false;
+
+        elements.vaultLockBtn.hidden = true;
+
+        elements.vaultPasswordInput.hidden = false;
+
+        return;
+    }
+
+    if (localStorage.getItem(VAULT_HAS_KEY)) {
+
+        elements.vaultStatus.textContent = "Vault: unlocked";
+
+        elements.vaultStatus.style.color = "#34d399";
+
+        elements.vaultSetBtn.hidden = false;
+
+        elements.vaultUnlockBtn.hidden = true;
+
+        elements.vaultLockBtn.hidden = false;
+
+        elements.vaultPasswordInput.hidden = false;
+
+        return;
+    }
+
+    elements.vaultStatus.textContent = "Vault: not set";
+
+    elements.vaultStatus.style.color = "#94a3b8";
+
+    elements.vaultSetBtn.hidden = false;
+
+    elements.vaultUnlockBtn.hidden = true;
+
+    elements.vaultLockBtn.hidden = true;
+
+    elements.vaultPasswordInput.hidden = true;
+}
+
+
+/* =========================================
    VAULTKEY v1.4
    PART 2 — PASSWORD GENERATOR
 ========================================= */
@@ -214,9 +472,17 @@ function generatePassword() {
 
         currentPassword = passwordCharacters.join("");
 
-        elements.password.textContent = currentPassword;
+        if (passwordVisible) {
 
-        updateLengthRating();
+            elements.password.textContent = currentPassword;
+
+        } else {
+
+            elements.password.textContent = "•".repeat(currentPassword.length);
+
+        }
+
+        updateStrengthRating();
 
         elements.copyBtn.textContent = "▣ Copy";
 
@@ -337,41 +603,137 @@ function changeCategory(type, delta) {
 }
 
 
-/* PASSWORD LENGTH RATING */
+/* PASSWORD ENTROPY RATING */
 
-function updateLengthRating() {
+function getPoolSize() {
+
+    let size = 0;
+
+    for (const [type, amount] of Object.entries(counts)) {
+
+        if (amount > 0) {
+
+            size += CHARACTERS[type].length;
+
+        }
+
+    }
+
+    return size;
+
+}
+
+function updateStrengthRating() {
+
+    if (!currentPassword) {
+
+        elements.strengthText.textContent = "—";
+
+        elements.strengthText.style.color = "var(--muted)";
+
+        elements.strengthFill.style.width = "0%";
+
+        elements.strengthFill.style.background = "transparent";
+
+        return;
+
+    }
+
+    const poolSize = getPoolSize();
+
+    const entropyBits = currentPassword.length * Math.log2(poolSize);
 
     let rating;
+
     let percentage;
+
     let color;
 
-    if (currentPassword.length < 16) {
+    if (entropyBits < 40) {
 
-        rating = "GOOD";
-        percentage = 35;
+        rating = "WEAK";
+
+        percentage = 20;
+
+        color = "#f87171";
+
+    } else if (entropyBits < 60) {
+
+        rating = "FAIR";
+
+        percentage = 40;
+
         color = "#fbbf24";
 
-    } else if (currentPassword.length < 24) {
+    } else if (entropyBits < 80) {
+
+        rating = "GOOD";
+
+        percentage = 60;
+
+        color = "#34d399";
+
+    } else if (entropyBits < 120) {
 
         rating = "STRONG";
-        percentage = 70;
-        color = "#34d399";
+
+        percentage = 85;
+
+        color = "#22d3ee";
 
     } else {
 
-        rating = "VERY STRONG";
+        rating = "EXCELLENT";
+
         percentage = 100;
-        color = "#22d3ee";
+
+        color = "#a855f7";
+
     }
 
-    elements.strengthText.textContent = rating;
+    elements.strengthText.textContent = `${rating} · ${Math.round(entropyBits)} bits`;
 
     elements.strengthText.style.color = color;
 
-    elements.strengthFill.style.width =
-        percentage + "%";
+    elements.strengthFill.style.width = percentage + "%";
 
     elements.strengthFill.style.background = color;
+
+}
+
+
+/* SHOW / HIDE PASSWORD */
+
+function togglePasswordVisibility() {
+
+    passwordVisible = !passwordVisible;
+
+    const btn = elements.toggleVisibilityBtn;
+
+    const display = elements.password;
+
+    if (passwordVisible) {
+
+        display.textContent = currentPassword;
+
+        btn.textContent = "🙈";
+
+        btn.setAttribute("aria-pressed", "true");
+
+        btn.title = "Hide password";
+
+    } else {
+
+        display.textContent = "•".repeat(currentPassword.length);
+
+        btn.textContent = "👁";
+
+        btn.setAttribute("aria-pressed", "false");
+
+        btn.title = "Show password";
+
+    }
+
 }
 
 
@@ -436,36 +798,60 @@ async function copyPassword() {
 ========================================= */
 
 /* LOAD ACCOUNTS */
-
-function loadAccounts() {
+async function loadAccounts() {
 
     try {
 
         const stored = localStorage.getItem(STORAGE_KEY);
 
         if (!stored) {
+
             accounts = [];
+
+            vaultLocked = false;
+
+            updateVaultUI();
+
             return;
+
         }
 
-        const parsed = JSON.parse(stored);
+        const hasVault = localStorage.getItem(VAULT_HAS_KEY) === "1";
 
-        if (!Array.isArray(parsed)) {
-            throw new Error("Invalid account data.");
+        if (!hasVault) {
+
+            const parsed = JSON.parse(stored);
+
+            if (!Array.isArray(parsed)) {
+
+                throw new Error("Invalid account data.");
+
+            }
+
+            accounts = parsed
+                .filter(account =>
+                    account &&
+                    typeof account.id === "string" &&
+                    typeof account.name === "string" &&
+                    typeof account.username === "string"
+                )
+                .map(account => ({
+                    id: account.id,
+                    name: account.name.slice(0, 60),
+                    username: account.username.slice(0, 120)
+                }));
+
+            vaultLocked = false;
+
+        } else {
+
+            vaultLocked = true;
+
+            accounts = [];
+
         }
 
-        accounts = parsed
-            .filter(account =>
-                account &&
-                typeof account.id === "string" &&
-                typeof account.name === "string" &&
-                typeof account.username === "string"
-            )
-            .map(account => ({
-                id: account.id,
-                name: account.name.slice(0, 60),
-                username: account.username.slice(0, 120)
-            }));
+        updateVaultUI();
 
     } catch (error) {
 
@@ -473,27 +859,21 @@ function loadAccounts() {
 
         accounts = [];
 
+        vaultLocked = false;
+
+        updateVaultUI();
+
         alert("Unable to read saved account data.");
+
     }
 }
-
-
 /* SAVE ACCOUNTS */
 
-function saveAccounts() {
+async function saveAccounts() {
 
     try {
 
-        const safeAccounts = accounts.map(account => ({
-            id: account.id,
-            name: account.name,
-            username: account.username
-        }));
-
-        localStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify(safeAccounts)
-        );
+        await saveAccountsEncrypted();
 
         return true;
 
@@ -504,6 +884,7 @@ function saveAccounts() {
         alert("Unable to save accounts. Check browser storage.");
 
         return false;
+
     }
 }
 
@@ -542,7 +923,7 @@ function resetAccountForm() {
 
 /* ADD / UPDATE ACCOUNT */
 
-function handleAccountSubmit(event) {
+async function handleAccountSubmit(event) {
 
     event.preventDefault();
 
@@ -590,7 +971,7 @@ function handleAccountSubmit(event) {
         });
     }
 
-    if (!saveAccounts()) {
+    if (!(await saveAccounts())) {
 
         accounts = previousAccounts;
 
@@ -705,7 +1086,7 @@ function editAccount(id) {
 
 /* DELETE ACCOUNT */
 
-function deleteAccount(id) {
+async function deleteAccount(id) {
 
     const account = accounts.find(
         item => item.id === id
@@ -725,7 +1106,7 @@ function deleteAccount(id) {
         item => item.id !== id
     );
 
-    if (!saveAccounts()) {
+    if (!(await saveAccounts())) {
 
         accounts = previousAccounts;
 
@@ -974,7 +1355,7 @@ function downloadBlob(blob, filename) {
 
 /* CLEAR ALL ACCOUNTS */
 
-function clearAccounts() {
+async function clearAccounts() {
 
     if (accounts.length === 0) {
         return;
@@ -990,7 +1371,7 @@ function clearAccounts() {
 
     accounts = [];
 
-    if (!saveAccounts()) {
+    if (!(await saveAccounts())) {
 
         accounts = previousAccounts;
 
@@ -1072,8 +1453,7 @@ function closeGuide() {
 
 
 /* INITIALIZE APPLICATION */
-
-function initializeVaultKey() {
+async function initializeVaultKey() {
 
     // Check required HTML elements.
     if (!checkElements()) {
@@ -1082,8 +1462,8 @@ function initializeVaultKey() {
 
     }
 
-    // Load saved account labels.
-    loadAccounts();
+    // Load saved account labels (async: may unlock vault).
+    await loadAccounts();
 
     renderAccounts();
 
@@ -1112,6 +1492,7 @@ function initializeVaultKey() {
         panel.hidden = !active;
 
         panel.classList.toggle("active", active);
+
     });
 
     // Password generation.
@@ -1131,6 +1512,11 @@ function initializeVaultKey() {
         copyPassword
     );
 
+    elements.toggleVisibilityBtn.addEventListener(
+        "click",
+        togglePasswordVisibility
+    );
+
     elements.length.addEventListener(
         "input",
         updatePasswordLength
@@ -1146,6 +1532,7 @@ function initializeVaultKey() {
                 button.dataset.type,
                 Number(button.dataset.delta)
             );
+
         });
     });
 
@@ -1171,6 +1558,68 @@ function initializeVaultKey() {
         clearAccounts
     );
 
+    // Vault encryption.
+
+    elements.vaultSetBtn.addEventListener("click", async () => {
+
+        const password = elements.vaultPasswordInput.value;
+
+        if (!password) {
+
+            alert("Please enter a vault password.");
+
+            return;
+
+        }
+
+        if (await setVaultPassword(password)) {
+
+            elements.vaultPasswordInput.value = "";
+
+            updateVaultUI();
+
+            alert("Vault password set. Accounts are now encrypted.");
+
+        }
+
+    });
+
+    elements.vaultUnlockBtn.addEventListener("click", async () => {
+
+        const password = elements.vaultPasswordInput.value;
+
+        if (!password) {
+
+            alert("Please enter your vault password.");
+
+            return;
+
+        }
+
+        if (await unlockVault(password)) {
+
+            elements.vaultPasswordInput.value = "";
+
+            updateVaultUI();
+
+        } else {
+
+            alert("Incorrect vault password.");
+
+        }
+
+    });
+
+    elements.vaultLockBtn.addEventListener("click", () => {
+
+        lockVault();
+
+        updateVaultUI();
+
+        alert("Vault locked.");
+
+    });
+
     // Quick guide.
 
     elements.guideBtn.addEventListener(
@@ -1192,21 +1641,44 @@ function initializeVaultKey() {
 
     generatePassword();
 
-    console.info("VaultKey v1.4 initialized successfully.");
+    // Register service worker for offline PWA support.
+
+    if ("serviceWorker" in navigator) {
+
+        try {
+
+            await navigator.serviceWorker.register("./service-worker.js");
+
+            console.info("Service worker registered.");
+
+        } catch (error) {
+
+            console.error("Service worker registration failed:", error);
+
+        }
+
+    }
+
+    console.info("VaultKey v1.5 initialized successfully.");
+
 }
-
-
 /* START APPLICATION */
 
 if (document.readyState === "loading") {
 
     document.addEventListener(
         "DOMContentLoaded",
-        initializeVaultKey
+        () => {
+
+            initializeVaultKey();
+
+        }
+
     );
 
 } else {
 
     initializeVaultKey();
+
 }
 

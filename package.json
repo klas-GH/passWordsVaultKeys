@@ -1,0 +1,13 @@
+{
+  "name": "vaultkey",
+  "version": "1.5.0",
+  "description": "Client-side password generator and account organizer PWA",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "jsdom": "^24.0.0",
+    "vitest": "^3.0.0"
+  }
+}

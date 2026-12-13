@@ -7,6 +7,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#080d18">
 
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'">
+
     <title>VaultKey | Password Generator</title>
 
     <link rel="stylesheet" href="style.css">
@@ -103,6 +106,16 @@
                     id="copyBtn"
                 >
                     ▣ Copy
+                </button>
+
+                <button
+                    type="button"
+                    class="toggle-visibility-btn"
+                    id="toggleVisibilityBtn"
+                    title="Show/hide password"
+                    aria-label="Show/hide password"
+                >
+                    👁
                 </button>
 
                 <button
@@ -492,7 +505,7 @@
 
             <div class="strength-info">
 
-                <span>Length rating</span>
+                <span>Entropy rating</span>
 
                 <strong id="strengthText">
                     STRONG
@@ -507,6 +520,62 @@
                     id="strengthFill"
                 ></div>
 
+            </div>
+
+        </section>
+
+
+        <!-- VAULT ENCRYPTION -->
+
+        <section class="vault-section">
+
+            <div class="section-heading">
+
+                <h2>Vault encryption</h2>
+
+                <span id="vaultStatus" class="total-label">
+                    Vault: not set
+                </span>
+
+            </div>
+
+            <p class="requirements-info">
+                Protect saved account names and usernames with client-side
+                AES-256 encryption (Web Crypto API). Set a vault password to
+                encrypt stored data in browser localStorage.
+            </p>
+
+            <div class="account-form">
+                <input
+                    type="password"
+                    id="vaultPasswordInput"
+                    placeholder="Vault password"
+                    autocomplete="off"
+                    maxlength="128"
+                >
+                <button
+                    type="button"
+                    id="vaultSetBtn"
+                    class="add-account-btn"
+                >
+                    Set vault password
+                </button>
+                <button
+                    type="button"
+                    id="vaultUnlockBtn"
+                    class="add-account-btn"
+                    hidden
+                >
+                    Unlock vault
+                </button>
+                <button
+                    type="button"
+                    id="vaultLockBtn"
+                    class="cancel-edit-btn"
+                    hidden
+                >
+                    Lock vault
+                </button>
             </div>
 
         </section>
@@ -601,7 +670,7 @@
                     <li>Add applications and services.</li>
                     <li>Optionally save usernames or email addresses.</li>
                     <li>Edit and delete account labels.</li>
-                    <li>Export your account list as JSON.</li>
+                    <li>Export your account list as TXT or PDF.</li>
                     <li>Clear all saved account information.</li>
                 </ul>
 
@@ -671,7 +740,7 @@
     <footer class="app-footer">
 
         <span class="version-label">
-            VaultKey v1.4
+            VaultKey v1.5
         </span>
 
         <span class="privacy-label">

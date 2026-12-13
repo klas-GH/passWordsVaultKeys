@@ -258,6 +258,26 @@ input:focus-visible {
     padding: 5px 12px;
 }
 
+.toggle-visibility-btn {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    padding: 8px 10px;
+    font-size: 16px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.toggle-visibility-btn:hover {
+    background: #334155;
+}
+
+.toggle-visibility-btn[aria-pressed="true"] {
+    background: var(--accent);
+    color: white;
+}
+
 /* GENERATE BUTTON */
 
 .generate-btn {
@@ -611,6 +631,36 @@ input:focus-visible {
     margin-top: 10px;
     text-align: center;
     line-height: 1.5;
+}
+
+/* VAULT ENCRYPTION */
+
+.vault-section {
+    margin-top: 20px;
+    padding: 12px;
+    background: var(--surface);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+}
+
+.vault-section .account-form {
+    grid-template-columns: 2fr 1fr 1fr 1fr;
+}
+
+.vault-section input {
+    width: 100%;
+    min-width: 0;
+    padding: 11px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #080d18;
+    color: var(--text);
+    font-size: 12px;
+    outline: none;
+}
+
+.vault-section input:focus {
+    border-color: var(--accent);
 }
 
 /* FOOTER / VERSION */
