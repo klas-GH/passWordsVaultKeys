@@ -141,6 +141,32 @@
             ↻ Generate password
         </button>
 
+        <div class="generator-options">
+
+            <label class="checkbox-label">
+
+                <input
+                    type="checkbox"
+                    id="saveToList"
+                >
+
+                <span>Save to account list</span>
+
+            </label>
+
+            <label class="checkbox-label">
+
+                <input
+                    type="checkbox"
+                    id="saveToVault"
+                >
+
+                <span>Save to encrypted vault</span>
+
+            </label>
+
+        </div>
+
     </section>
 
 
@@ -192,6 +218,14 @@
                     id="accountUsername"
                     placeholder="Email / Username (optional)"
                     maxlength="120"
+                    autocomplete="off"
+                >
+
+                <input
+                    type="password"
+                    id="accountPassword"
+                    placeholder="Password (optional)"
+                    maxlength="200"
                     autocomplete="off"
                 >
 
@@ -252,8 +286,8 @@
 
 
             <p class="storage-note">
-                🔒 Only account names and usernames are saved.
-                Passwords are never stored.
+                🔒 Account names, usernames and passwords are encrypted at rest
+                in your browser. Nothing is transmitted.
             </p>
 
         </section>
@@ -524,62 +558,6 @@
 
         </section>
 
-
-        <!-- VAULT ENCRYPTION -->
-
-        <section class="vault-section">
-
-            <div class="section-heading">
-
-                <h2>Vault encryption</h2>
-
-                <span id="vaultStatus" class="total-label">
-                    Vault: not set
-                </span>
-
-            </div>
-
-            <p class="requirements-info">
-                Protect saved account names and usernames with client-side
-                AES-256 encryption (Web Crypto API). Set a vault password to
-                encrypt stored data in browser localStorage.
-            </p>
-
-            <div class="account-form">
-                <input
-                    type="password"
-                    id="vaultPasswordInput"
-                    placeholder="Vault password"
-                    autocomplete="off"
-                    maxlength="128"
-                >
-                <button
-                    type="button"
-                    id="vaultSetBtn"
-                    class="add-account-btn"
-                >
-                    Set vault password
-                </button>
-                <button
-                    type="button"
-                    id="vaultUnlockBtn"
-                    class="add-account-btn"
-                    hidden
-                >
-                    Unlock vault
-                </button>
-                <button
-                    type="button"
-                    id="vaultLockBtn"
-                    class="cancel-edit-btn"
-                    hidden
-                >
-                    Lock vault
-                </button>
-            </div>
-
-        </section>
-
     </section>
 
 
@@ -684,8 +662,8 @@
                 <ul>
                     <li>Password generation uses browser cryptography.</li>
                     <li>Passwords are not stored or transmitted.</li>
-                    <li>Account labels are stored in browser localStorage.</li>
-                    <li>Account labels and usernames are not encrypted.</li>
+                    <li>Account labels are encrypted at rest in browser storage.</li>
+                    <li>Account labels, usernames and passwords are encrypted at rest.</li>
                     <li>No password history is maintained.</li>
                 </ul>
 
@@ -740,7 +718,7 @@
     <footer class="app-footer">
 
         <span class="version-label">
-            VaultKey v1.5
+            VaultKey v1.6
         </span>
 
         <span class="privacy-label">

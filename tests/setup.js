@@ -51,6 +51,26 @@ global.URL.createObjectURL = dom.window.URL.createObjectURL;
 
 global.URL.revokeObjectURL = dom.window.URL.revokeObjectURL;
 
+// Stub browser dialogs / APIs not available in jsdom test env.
+
+global.alert = () => {};
+
+global.confirm = () => true;
+
+global.prompt = () => null;
+
+dom.window.alert = () => {};
+
+dom.window.confirm = () => true;
+
+dom.window.prompt = () => null;
+
+if (typeof dom.window.indexedDB === "undefined") {
+
+    dom.window.indexedDB = undefined;
+
+}
+
 // Mock Web Crypto subtle for vault encryption tests (deterministic,
 // password-dependent XOR so a wrong password yields garbage).
 

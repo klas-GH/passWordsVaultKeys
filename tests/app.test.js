@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const win = () => globalThis.window;
 
-describe("VaultKey v1.5 regression", () => {
+describe("VaultKey v1.6 regression", () => {
 
     beforeEach(() => {
 
@@ -162,9 +162,9 @@ describe("VaultKey v1.5 regression", () => {
 
             const accounts = [
 
-                { id: "1", name: "GitHub", username: "octocat" },
+                { id: "1", name: "GitHub", username: "octocat", password: "s3cret" },
 
-                { id: "2", name: "Example", username: "user@example.com" }
+                { id: "2", name: "Example", username: "user@example.com", password: "pass" }
 
             ];
 
@@ -190,7 +190,7 @@ describe("VaultKey v1.5 regression", () => {
 
             const encrypted = await win().encryptAccounts(
 
-                [{ id: "1", name: "GitHub", username: "octocat" }],
+                [{ id: "1", name: "GitHub", username: "octocat", password: "s3cret" }],
 
                 "correct-pass"
 
@@ -201,18 +201,6 @@ describe("VaultKey v1.5 regression", () => {
                 win().decryptAccounts(encrypted, "wrong-pass")
 
             ).rejects.toThrow();
-
-        });
-
-        it("locking the vault updates the vault status UI", () => {
-
-            win().lockVault();
-
-            expect(
-
-                win().document.getElementById("vaultStatus").textContent
-
-            ).toBe("Vault: locked");
 
         });
 
