@@ -565,17 +565,22 @@ async function unlockStoredVault() {
 
     vaultLocked = true;
 
-    const password = promptVault(
-
+    const password = await appPrompt(
+        "Unlock vault",
         "A saved vault exists. Enter your vault password to unlock accounts:"
-
     );
 
     if (!password) {
 
-        vaultLocked = true;
+        // User cancelled: the stored data is inaccessible, start fresh.
+
+        await idbDelete(BLOB_KEY);
+
+        vaultLocked = false;
 
         accounts = [];
+
+        renderAccounts();
 
         return;
 
@@ -619,15 +624,25 @@ async function unlockStoredVault() {
 
         vaultLocked = false;
 
+        renderAccounts();
+
     } catch (error) {
 
         console.error("Vault unlock error:", error);
 
-        vaultLocked = true;
+        // Wrong password or corrupt data: clear inaccessible vault.
+
+        await idbDelete(BLOB_KEY);
+
+        vaultPassword = null;
+
+        vaultLocked = false;
 
         accounts = [];
 
-        await appAlert("Vault error", "Incorrect vault password.");
+        renderAccounts();
+
+        await appAlert("Vault unlocked", "Unable to unlock the saved vault. Starting with an empty vault.");
 
     }
 }
@@ -1438,7 +1453,7 @@ function exportAccounts() {
 
         application: "VaultKey",
 
-        version: "1.7",
+        version: "1.7.1",
 
         exportedAt,
 
@@ -1881,7 +1896,7 @@ async function initializeVaultKey() {
 
     }
 
-    console.info("VaultKey v1.7 initialized successfully.");
+    console.info("VaultKey v1.7.1 initialized successfully.");
 
 }
 /* START APPLICATION */
