@@ -403,6 +403,46 @@ async function decryptAccounts(encryptedJson, password) {
 
     return JSON.parse(new TextDecoder().decode(decrypted));
 }
+
+function normalizeAccounts(decrypted) {
+
+    if (!Array.isArray(decrypted)) {
+
+        throw new TypeError("Invalid vault account data.");
+
+    }
+
+    return decrypted
+
+        .filter(account =>
+
+            account &&
+
+            typeof account.id === "string" &&
+
+            typeof account.name === "string" &&
+
+            typeof account.username === "string"
+
+        )
+
+        .map(account => ({
+
+            id: account.id,
+
+            name: account.name.slice(0, 60),
+
+            username: account.username.slice(0, 120),
+
+            password: typeof account.password === "string"
+
+                ? account.password.slice(0, 200)
+
+                : ""
+
+        }));
+
+}
 /* INDEXEDDB HELPERS */
 
 function openDb() {
@@ -629,35 +669,7 @@ async function unlockVault() {
 
             const decrypted = await decryptAccounts(stored, password);
 
-            accounts = decrypted
-
-                .filter(account =>
-
-                    account &&
-
-                    typeof account.id === "string" &&
-
-                    typeof account.name === "string" &&
-
-                    typeof account.username === "string"
-
-                )
-
-                .map(account => ({
-
-                    id: account.id,
-
-                    name: account.name.slice(0, 60),
-
-                    username: account.username.slice(0, 120),
-
-                    password: typeof account.password === "string"
-
-                        ? account.password.slice(0, 200)
-
-                        : ""
-
-                }));
+            accounts = normalizeAccounts(decrypted);
 
             vaultPassword = password;
 
@@ -668,6 +680,44 @@ async function unlockVault() {
             return true;
 
         } catch (error) {
+
+            let legacyAccounts = null;
+
+            try {
+
+                legacyAccounts = await decryptAccounts(stored, "[object Promise]");
+
+            } catch {
+
+                // This was not encrypted by the legacy first-save bug.
+
+            }
+
+            if (Array.isArray(legacyAccounts)) {
+
+                accounts = normalizeAccounts(legacyAccounts);
+
+                const migrated = await encryptAccounts(accounts, password);
+
+                await idbPut(BLOB_KEY, migrated);
+
+                vaultPassword = password;
+
+                vaultLocked = false;
+
+                renderAccounts();
+
+                await appAlert(
+
+                    "Vault recovered",
+
+                    "This vault used an earlier first-save bug. Its accounts were recovered and re-encrypted with the password you just entered."
+
+                );
+
+                return true;
+
+            }
 
             console.error("Vault unlock error:", error);
 
@@ -2041,7 +2091,7 @@ async function initializeVaultKey() {
 
     }
 
-    console.info("VaultKey v1.7.4 initialized successfully.");
+    console.info("VaultKey v1.7.5 initialized successfully.");
 
 }
 /* START APPLICATION */

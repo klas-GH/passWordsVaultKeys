@@ -308,6 +308,63 @@ describe("VaultKey v1.6 regression", () => {
 
         });
 
+        it("recovers and re-encrypts vaults created by the old first-save bug", async () => {
+
+            const oldVault = await win().encryptAccounts(
+                [{ id: "legacy", name: "Legacy", username: "user", password: "secret" }],
+                "[object Promise]"
+            );
+
+            const password = "new-vault-password";
+
+            const originalPrompt = win().appPrompt;
+
+            const originalAlert = win().appAlert;
+
+            const originalGet = win().idbGet;
+
+            const originalPut = win().idbPut;
+
+            let migrated;
+
+            win().appPrompt = async () => password;
+
+            win().appAlert = async () => true;
+
+            win().idbGet = async () => oldVault;
+
+            win().idbPut = async (key, value) => {
+
+                migrated = value;
+
+            };
+
+            try {
+
+                await win().loadAccounts();
+
+                expect(await win().unlockVault()).toBe(true);
+
+                await expect(
+                    win().decryptAccounts(migrated, password)
+                ).resolves.toEqual([
+                    { id: "legacy", name: "Legacy", username: "user", password: "secret" }
+                ]);
+
+            } finally {
+
+                win().appPrompt = originalPrompt;
+
+                win().appAlert = originalAlert;
+
+                win().idbGet = originalGet;
+
+                win().idbPut = originalPut;
+
+            }
+
+        });
+
         it("masks input in vault password prompts", async () => {
 
             const prompt = win().appPrompt("Vault password", "Create password:", "", "password");
