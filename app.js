@@ -186,7 +186,7 @@ function closeDialog() {
 
 }
 
-function appDialog(title, message, type = "alert", defaultValue = "") {
+function appDialog(title, message, type = "alert", defaultValue = "", okLabel = "OK", cancelLabel = "Cancel") {
 
     return new Promise((resolve, reject) => {
 
@@ -216,7 +216,7 @@ function appDialog(title, message, type = "alert", defaultValue = "") {
 
         okBtn.type = "button";
 
-        okBtn.textContent = type === "confirm" ? "OK" : "OK";
+        okBtn.textContent = okLabel;
 
         okBtn.className = "primary";
 
@@ -244,7 +244,7 @@ function appDialog(title, message, type = "alert", defaultValue = "") {
 
             cancelBtn.type = "button";
 
-            cancelBtn.textContent = "Cancel";
+            cancelBtn.textContent = cancelLabel;
 
             cancelBtn.addEventListener("click", () => {
 
@@ -286,9 +286,9 @@ function appAlert(title, message) {
 
 }
 
-function appConfirm(title, message) {
+function appConfirm(title, message, okLabel = "OK", cancelLabel = "Cancel") {
 
-    return appDialog(title, message, "confirm");
+    return appDialog(title, message, "confirm", "", okLabel, cancelLabel);
 
 }
 
@@ -549,7 +549,9 @@ async function ensureVaultPassword() {
 
 }
 
-async function unlockStoredVault() {
+/* UNLOCK VAULT (on demand only — never forced at app start) */
+
+async function unlockVault() {
 
     const stored = await idbGet(BLOB_KEY);
 
@@ -559,11 +561,13 @@ async function unlockStoredVault() {
 
         accounts = [];
 
-        return;
+        return true;
 
     }
 
     vaultLocked = true;
+
+    accounts = [];
 
     const MAX_ATTEMPTS = 3;
 
@@ -577,37 +581,31 @@ async function unlockStoredVault() {
 
             "Unlock vault",
 
-            `A saved vault exists. Enter your vault password to unlock accounts. (Attempt ${attempts} of ${MAX_ATTEMPTS})`
+            `Enter your vault password to unlock accounts. (Attempt ${attempts} of ${MAX_ATTEMPTS})`
 
         );
 
         if (!password) {
 
-            // User cancelled: ask whether to keep the old vault or reset.
-
             const keep = await appConfirm(
 
                 "Keep vault?",
 
-                "You cancelled unlocking. Keep the existing encrypted vault (locked) or delete it and start with an empty vault?"
+                "Keep the existing encrypted vault (locked) or delete it and start with an empty vault?",
+
+                "Keep", "Delete"
 
             );
 
             if (keep) {
 
-                // Keep the vault locked; do not clear or delete anything.
-
                 vaultLocked = true;
-
-                accounts = [];
 
                 renderAccounts();
 
-                return;
+                return false;
 
             }
-
-            // Delete the vault and start fresh.
 
             await idbDelete(BLOB_KEY);
 
@@ -619,7 +617,7 @@ async function unlockStoredVault() {
 
             renderAccounts();
 
-            return;
+            return true;
 
         }
 
@@ -663,7 +661,7 @@ async function unlockStoredVault() {
 
             renderAccounts();
 
-            return;
+            return true;
 
         } catch (error) {
 
@@ -683,13 +681,13 @@ async function unlockStoredVault() {
 
             }
 
-            // Exhausted all attempts: offer keep or reset.
-
             const keep = await appConfirm(
 
                 "Keep vault?",
 
-                "Incorrect vault password after 3 attempts. Keep the existing encrypted vault (locked) or delete it and start with an empty vault?"
+                "Incorrect vault password after 3 attempts. Keep the existing encrypted vault (locked) or delete it and start with an empty vault?",
+
+                "Keep", "Delete"
 
             );
 
@@ -701,7 +699,7 @@ async function unlockStoredVault() {
 
                 renderAccounts();
 
-                return;
+                return false;
 
             }
 
@@ -717,11 +715,14 @@ async function unlockStoredVault() {
 
             await appAlert("Vault reset", "The old vault was deleted. Starting with an empty vault.");
 
-            return;
+            return true;
 
         }
 
     }
+
+    return false;
+
 }
 
 /* CLEAR VAULT */
@@ -740,13 +741,29 @@ async function clearVault() {
 
 }
 
-/* LOAD ACCOUNTS (direct encrypted) */
+/* LOAD ACCOUNTS (direct encrypted — never prompts at startup) */
 
 async function loadAccounts() {
 
     try {
 
-        await unlockStoredVault();
+        const stored = await idbGet(BLOB_KEY);
+
+        if (stored) {
+
+            // Vault exists but stays locked until user explicitly unlocks on save.
+
+            vaultLocked = true;
+
+            accounts = [];
+
+        } else {
+
+            vaultLocked = false;
+
+            accounts = [];
+
+        }
 
         renderAccounts();
 
@@ -766,13 +783,31 @@ async function loadAccounts() {
 
 }
 
-/* SAVE ACCOUNTS (direct encrypted) */
+/* SAVE ACCOUNTS (direct encrypted — unlocks vault on demand when saving) */
 
 async function saveAccounts() {
 
     try {
 
-        await ensureVaultPassword();
+        // If an encrypted vault exists but is locked, unlock before saving.
+
+        if (vaultLocked) {
+
+            const unlocked = await unlockVault();
+
+            if (!unlocked) {
+
+                return false;
+
+            }
+
+        }
+
+        if (!vaultPassword) {
+
+            await ensureVaultPassword();
+
+        }
 
         const encrypted = await encryptAccounts(accounts, vaultPassword);
 
@@ -1530,7 +1565,7 @@ function exportAccounts() {
 
         application: "VaultKey",
 
-        version: "1.7.2",
+        version: "1.7.3",
 
         exportedAt,
 
@@ -1973,7 +2008,7 @@ async function initializeVaultKey() {
 
     }
 
-    console.info("VaultKey v1.7.2 initialized successfully.");
+    console.info("VaultKey v1.7.3 initialized successfully.");
 
 }
 /* START APPLICATION */

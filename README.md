@@ -1,6 +1,6 @@
 # VaultKey — Secure Password Generator & Encrypted Vault
 
-**v1.7.2** · Client-side only · No server · No tracking
+**v1.7.3** · Client-side only · No server · No tracking
 
 VaultKey is a fully client-side password generator and account organizer. It runs entirely in your browser — nothing is ever transmitted, stored on a server, or visible to anyone but you.
 
@@ -107,6 +107,7 @@ Current coverage: category totals, password generation/masking/visibility, entro
 
 | Version | Changes |
 |---------|---------|
+| **1.7.3** | Vault no longer forced at app start — unlock only when saving; 3-strike retry with Delete/Keep buttons; correct-password unlock errors handled gracefully |
 | **1.7.2** | Graceful vault unlock on startup: 3-strike password retry; on failure/cancel offers keep-or-reset choice (no OperationError surfaced); favicon link added |
 | **1.7.1** | Fixed CSP frame-ancestors meta warning; graceful vault unlock on startup (clears inaccessible/corrupt vault instead of erroring); added favicon link |
 | **1.7** | Direct AES-256 vault (IndexedDB, no option buttons); generator save-to-list/vault checkboxes; export shows password only for list-saved entries; custom modal dialogs replace browser alert/confirm/prompt; updated quick guide |
