@@ -565,84 +565,161 @@ async function unlockStoredVault() {
 
     vaultLocked = true;
 
-    const password = await appPrompt(
-        "Unlock vault",
-        "A saved vault exists. Enter your vault password to unlock accounts:"
-    );
+    const MAX_ATTEMPTS = 3;
 
-    if (!password) {
+    let attempts = 0;
 
-        // User cancelled: the stored data is inaccessible, start fresh.
+    while (attempts < MAX_ATTEMPTS) {
 
-        await idbDelete(BLOB_KEY);
+        attempts++;
 
-        vaultLocked = false;
+        const password = await appPrompt(
 
-        accounts = [];
+            "Unlock vault",
 
-        renderAccounts();
+            `A saved vault exists. Enter your vault password to unlock accounts. (Attempt ${attempts} of ${MAX_ATTEMPTS})`
 
-        return;
+        );
 
-    }
+        if (!password) {
 
-    try {
+            // User cancelled: ask whether to keep the old vault or reset.
 
-        const decrypted = await decryptAccounts(stored, password);
+            const keep = await appConfirm(
 
-        accounts = decrypted
+                "Keep vault?",
 
-            .filter(account =>
+                "You cancelled unlocking. Keep the existing encrypted vault (locked) or delete it and start with an empty vault?"
 
-                account &&
+            );
 
-                typeof account.id === "string" &&
+            if (keep) {
 
-                typeof account.name === "string" &&
+                // Keep the vault locked; do not clear or delete anything.
 
-                typeof account.username === "string"
+                vaultLocked = true;
 
-            )
+                accounts = [];
 
-            .map(account => ({
+                renderAccounts();
 
-                id: account.id,
+                return;
 
-                name: account.name.slice(0, 60),
+            }
 
-                username: account.username.slice(0, 120),
+            // Delete the vault and start fresh.
 
-                password: typeof account.password === "string"
+            await idbDelete(BLOB_KEY);
 
-                    ? account.password.slice(0, 200)
+            vaultPassword = null;
 
-                    : ""
+            vaultLocked = false;
 
-            }));
+            accounts = [];
 
-        vaultPassword = password;
+            renderAccounts();
 
-        vaultLocked = false;
+            return;
 
-        renderAccounts();
+        }
 
-    } catch (error) {
+        try {
 
-        console.error("Vault unlock error:", error);
+            const decrypted = await decryptAccounts(stored, password);
 
-        // Wrong password or corrupt data: clear inaccessible vault.
+            accounts = decrypted
 
-        await idbDelete(BLOB_KEY);
+                .filter(account =>
 
-        vaultPassword = null;
+                    account &&
 
-        vaultLocked = false;
+                    typeof account.id === "string" &&
 
-        accounts = [];
+                    typeof account.name === "string" &&
 
-        renderAccounts();
+                    typeof account.username === "string"
 
-        await appAlert("Vault unlocked", "Unable to unlock the saved vault. Starting with an empty vault.");
+                )
+
+                .map(account => ({
+
+                    id: account.id,
+
+                    name: account.name.slice(0, 60),
+
+                    username: account.username.slice(0, 120),
+
+                    password: typeof account.password === "string"
+
+                        ? account.password.slice(0, 200)
+
+                        : ""
+
+                }));
+
+            vaultPassword = password;
+
+            vaultLocked = false;
+
+            renderAccounts();
+
+            return;
+
+        } catch (error) {
+
+            console.error("Vault unlock error:", error);
+
+            if (attempts < MAX_ATTEMPTS) {
+
+                await appAlert(
+
+                    "Wrong password",
+
+                    "Incorrect vault password. Please try again."
+
+                );
+
+                continue;
+
+            }
+
+            // Exhausted all attempts: offer keep or reset.
+
+            const keep = await appConfirm(
+
+                "Keep vault?",
+
+                "Incorrect vault password after 3 attempts. Keep the existing encrypted vault (locked) or delete it and start with an empty vault?"
+
+            );
+
+            if (keep) {
+
+                vaultLocked = true;
+
+                accounts = [];
+
+                renderAccounts();
+
+                return;
+
+            }
+
+            await idbDelete(BLOB_KEY);
+
+            vaultPassword = null;
+
+            vaultLocked = false;
+
+            accounts = [];
+
+            renderAccounts();
+
+            await appAlert("Vault reset", "The old vault was deleted. Starting with an empty vault.");
+
+            return;
+
+        }
 
     }
 }
@@ -1453,7 +1530,7 @@ function exportAccounts() {
 
         application: "VaultKey",
 
-        version: "1.7.1",
+        version: "1.7.2",
 
         exportedAt,
 
@@ -1896,7 +1973,7 @@ async function initializeVaultKey() {
 
     }
 
-    console.info("VaultKey v1.7.1 initialized successfully.");
+    console.info("VaultKey v1.7.2 initialized successfully.");
 
 }
 /* START APPLICATION */
