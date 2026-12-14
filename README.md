@@ -1,6 +1,6 @@
 # VaultKey — Secure Password Generator & Encrypted Vault
 
-**v1.7.5** · Client-side only · No server · No tracking
+**v1.8.0** · Client-side only · No server · No tracking
 
 VaultKey is a fully client-side password generator and account organizer. It runs entirely in your browser — nothing is ever transmitted, stored on a server, or visible to anyone but you.
 
@@ -20,13 +20,17 @@ VaultKey is a fully client-side password generator and account organizer. It run
 ### Account Organizer
 - Save account names, usernames/emails, and passwords.
 - Edit and delete saved accounts.
+- Search accounts by name or username.
+- Copy a saved account password from the account list.
+- Manually lock the vault and automatically lock it after 10 minutes of inactivity.
+- Download an encrypted vault backup and restore it from a VaultKey JSON backup.
 - Export the account list as TXT or PDF.
 - Clear all saved accounts.
 
 ### Encrypted Vault (AES-256)
 - Accounts are encrypted at rest with **AES-256-GCM** (key derived via PBKDF2-SHA256, 100k iterations).
 - Vault data is stored in **IndexedDB** (`VaultKeyDB`).
-- A vault password protects all stored accounts, usernames, and passwords. Password entry is masked; the first save creates a vault password, while later saves unlock the existing vault. Vaults affected by the earlier first-save bug are recovered and re-encrypted during unlock.
+- A vault password protects all stored accounts, usernames, and passwords. Password entry is masked; the first save creates a confirmed vault password, while later saves unlock the existing vault. Vaults affected by the earlier first-save bug are recovered and re-encrypted during unlock. Vaults automatically lock after 10 minutes without interaction.
 - Direct/automatic encryption — no option buttons; the vault password is prompted when needed.
 
 ### Save-to-List / Vault checkboxes (Generator page)
@@ -67,7 +71,7 @@ When generating a password you can choose:
 | Component | Technology |
 |-----------|------------|
 | RNG | Web Crypto API `crypto.getRandomValues` |
-| Encryption | AES-256-GCM + PBKDF2-SHA256 (100,000 iterations) |
+| Encryption | AES-256-GCM + PBKDF2-SHA256 (600,000 iterations) |
 | Storage | IndexedDB (`VaultKeyDB`) |
 | Strength | Entropy bits = `length × log2(pool size)` |
 | PWA | Service worker + Web App Manifest |
@@ -99,7 +103,7 @@ npm test
 npm run test:watch
 ```
 
-Current coverage: category totals, password generation/masking/visibility, entropy strength rating, vault encrypt/decrypt round-trip (including wrong-password rejection), first-time vault password setup, legacy vault recovery, locked-vault save preservation, and masked vault password entry.
+Current coverage: category totals, password generation/masking/visibility, entropy strength rating, vault encrypt/decrypt round-trip (including wrong-password rejection), first-time vault password setup, legacy vault recovery, locked-vault save preservation, masked vault password entry, and application version consistency.
 
 ---
 
@@ -107,6 +111,7 @@ Current coverage: category totals, password generation/masking/visibility, entro
 
 | Version | Changes |
 |---------|---------|
+| **1.8.0** | 600k PBKDF2 key derivation with legacy-vault compatibility; confirmed 12-character vault passwords; 10-minute inactivity auto-lock; manual lock; account search and password copy; encrypted vault backup/restore; network-first PWA updates |
 | **1.7.5** | Recover and re-encrypt vaults affected by the first-save password bug |
 | **1.7.4** | Fixed first-time vault password setup and adding accounts to locked vaults; masked vault password entry; expanded regression tests |
 | **1.7.3** | Vault no longer forced at app start — unlock only when saving; 3-strike retry with Delete/Keep buttons; correct-password unlock errors handled gracefully |

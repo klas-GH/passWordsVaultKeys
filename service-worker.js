@@ -1,9 +1,9 @@
 // =========================================
-// VAULTKEY v1.5 — Service Worker
+// VAULTKEY v1.8.0 — Service Worker
 // Offline PWA support: caches app shell
 // =========================================
 
-const CACHE_NAME = "vaultkey-v1.5";
+const CACHE_NAME = "vaultkey-v1.8.0";
 
 const APP_SHELL = [
     "./",
@@ -60,6 +60,42 @@ self.addEventListener("activate", event => {
 // Fetch: serve from cache, fall back to network.
 
 self.addEventListener("fetch", event => {
+
+    const url = new URL(event.request.url);
+
+    const requestPath = url.pathname === "/"
+        ? "./"
+        : `.${url.pathname}`;
+
+    if (event.request.method === "GET" && APP_SHELL.includes(requestPath)) {
+
+        event.respondWith(
+
+            fetch(event.request)
+
+                .then(response => {
+
+                    if (response.status === 200) {
+
+                        const responseClone = response.clone();
+
+                        caches.open(CACHE_NAME)
+
+                            .then(cache => cache.put(event.request, responseClone));
+
+                    }
+
+                    return response;
+
+                })
+
+                .catch(() => caches.match(event.request))
+
+        );
+
+        return;
+
+    }
 
     event.respondWith(
 

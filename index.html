@@ -249,6 +249,21 @@
 
             </form>
 
+            <div class="account-toolbar">
+
+                <input
+                    type="search"
+                    id="accountSearch"
+                    placeholder="Search accounts..."
+                    autocomplete="off"
+                    aria-label="Search accounts"
+                >
+
+                <button type="button" id="vaultLockBtn" class="vault-action-btn">
+                    Lock vault
+                </button>
+
+            </div>
 
             <!-- ACCOUNT LIST -->
 
@@ -282,6 +297,21 @@
                 >
                     Clear all
                 </button>
+
+                <button type="button" id="backupVault">
+                    Backup vault
+                </button>
+
+                <button type="button" id="restoreVault">
+                    Restore vault
+                </button>
+
+                <input
+                    type="file"
+                    id="restoreVaultInput"
+                    accept=".json,application/json"
+                    hidden
+                >
 
             </div>
 
@@ -653,6 +683,12 @@
 
                     <li>Edit and delete account labels.</li>
 
+                    <li>Search accounts and copy saved passwords.</li>
+
+                    <li>Lock the vault manually or after 10 minutes of inactivity.</li>
+
+                    <li>Back up or restore the encrypted vault.</li>
+
                     <li>Export your account list as TXT or PDF.</li>
 
                     <li>Clear all saved account information.</li>
@@ -795,7 +831,7 @@
     <footer class="app-footer">
 
         <span class="version-label">
-            VaultKey v1.7.3
+            VaultKey v1.8.0
         </span>
 
         <span class="privacy-label">

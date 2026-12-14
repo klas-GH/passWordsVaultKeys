@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const win = () => globalThis.window;
 
-describe("VaultKey v1.6 regression", () => {
+describe("VaultKey v1.8.0 regression", () => {
 
     beforeEach(() => {
 
@@ -17,6 +17,14 @@ describe("VaultKey v1.6 regression", () => {
     });
 
     describe("category totals", () => {
+
+        it("shows the current application version", () => {
+
+            expect(
+                win().document.querySelector(".version-label").textContent.trim()
+            ).toBe("VaultKey v1.8.0");
+
+        });
 
         it("defaults to 8 required (2 per category)", () => {
 
@@ -179,6 +187,7 @@ describe("VaultKey v1.6 regression", () => {
             expect(parsed).toHaveProperty("iv");
 
             expect(parsed).toHaveProperty("ciphertext");
+            expect(parsed.iterations).toBe(600000);
 
             const decrypted = await win().decryptAccounts(encrypted, "vault-pass-123");
 

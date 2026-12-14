@@ -2,14 +2,18 @@
 "use strict";
 
 /* =========================================
-   VAULTKEY v1.4
+   VAULTKEY v1.8.0
    PART 1 — CONFIGURATION AND SECURITY
 ========================================= */
 
+const APP_VERSION = "1.8.0";
 const MIN_LENGTH = 12;
 const MAX_LENGTH = 32;
 const MIN_CATEGORY = 2;
 const MAX_CATEGORY = 32;
+const VAULT_PBKDF2_ITERATIONS = 600000;
+const LEGACY_PBKDF2_ITERATIONS = 100000;
+const VAULT_AUTO_LOCK_MS = 10 * 60 * 1000;
 
 const STORAGE_KEY = "vaultkey_accounts_v1";
 
@@ -39,6 +43,8 @@ let vaultLocked = false;
 let accounts = [];
 
 let editingAccountId = null;
+
+let autoLockTimer = null;
 
 /* DOM ELEMENTS */
 
@@ -78,6 +84,11 @@ const elements = {
     clearAccounts: $("clearAccounts"),
 
     exportFormat: $("exportFormat"),
+    accountSearch: $("accountSearch"),
+    vaultLockBtn: $("vaultLockBtn"),
+    backupVault: $("backupVault"),
+    restoreVault: $("restoreVault"),
+    restoreVaultInput: $("restoreVaultInput"),
 
     guideBtn: $("guideBtn"),
     guideModal: $("guideModal"),
@@ -278,6 +289,18 @@ function appDialog(title, message, type = "alert", defaultValue = "", okLabel = 
 
         elements.appDialog.showModal();
 
+        elements.appDialogInput.onkeydown = event => {
+
+            if (event.key === "Enter" && type === "prompt") {
+
+                event.preventDefault();
+
+                okBtn.click();
+
+            }
+
+        };
+
     });
 
 }
@@ -334,7 +357,7 @@ function bytesToHex(bytes) {
         .join("");
 }
 
-async function deriveKey(password, salt) {
+async function deriveKey(password, salt, iterations = VAULT_PBKDF2_ITERATIONS) {
 
     const keyMaterial = await crypto.subtle.importKey(
         "raw",
@@ -348,7 +371,7 @@ async function deriveKey(password, salt) {
         {
             name: "PBKDF2",
             salt: salt,
-            iterations: 100000,
+            iterations,
             hash: "SHA-256"
         },
         keyMaterial,
@@ -362,7 +385,7 @@ async function encryptAccounts(accountsList, password) {
 
     const salt = crypto.getRandomValues(new Uint8Array(16));
 
-    const key = await deriveKey(password, salt);
+    const key = await deriveKey(password, salt, VAULT_PBKDF2_ITERATIONS);
 
     const iv = crypto.getRandomValues(new Uint8Array(12));
 
@@ -377,6 +400,8 @@ async function encryptAccounts(accountsList, password) {
     );
 
     return JSON.stringify({
+        version: 1,
+        iterations: VAULT_PBKDF2_ITERATIONS,
         salt: bytesToHex(salt),
         iv: bytesToHex(iv),
         ciphertext: bytesToHex(new Uint8Array(ciphertext))
@@ -387,13 +412,17 @@ async function decryptAccounts(encryptedJson, password) {
 
     const parsed = JSON.parse(encryptedJson);
 
+    const iterations = Number.isSafeInteger(parsed.iterations)
+        ? parsed.iterations
+        : LEGACY_PBKDF2_ITERATIONS;
+
     const salt = hexToBytes(parsed.salt);
 
     const iv = hexToBytes(parsed.iv);
 
     const ciphertext = hexToBytes(parsed.ciphertext);
 
-    const key = await deriveKey(password, salt);
+    const key = await deriveKey(password, salt, iterations);
 
     const decrypted = await crypto.subtle.decrypt(
         { name: "AES-GCM", iv: iv },
@@ -571,23 +600,57 @@ async function ensureVaultPassword() {
 
     }
 
-    const password = await promptVault(
+    while (true) {
 
-        "No vault password set. Create a vault password to encrypt your accounts:"
+        const password = await promptVault(
 
-    );
+            "No vault password set. Create a vault password (12 characters minimum):"
 
-    if (!password) {
+        );
 
-        throw new Error("Vault password required.");
+        if (!password) {
+
+            throw new Error("Vault password required.");
+
+        }
+
+        if (password.length < 12) {
+
+            await appAlert("Password too short", "Use at least 12 characters for the vault password.");
+
+            continue;
+
+        }
+
+        const confirmation = await appPrompt(
+
+            "Confirm vault password",
+
+            "Enter the vault password again:",
+
+            "",
+
+            "password"
+
+        );
+
+        if (password !== confirmation) {
+
+            await appAlert("Password mismatch", "The two vault passwords did not match.");
+
+            continue;
+
+        }
+
+        vaultPassword = password;
+
+        vaultLocked = false;
+
+        resetVaultAutoLock();
+
+        return password;
 
     }
-
-    vaultPassword = password;
-
-    vaultLocked = false;
-
-    return password;
 
 }
 
@@ -675,6 +738,8 @@ async function unlockVault() {
 
             vaultLocked = false;
 
+            resetVaultAutoLock();
+
             renderAccounts();
 
             return true;
@@ -704,6 +769,8 @@ async function unlockVault() {
                 vaultPassword = password;
 
                 vaultLocked = false;
+
+                resetVaultAutoLock();
 
                 renderAccounts();
 
@@ -867,6 +934,8 @@ async function saveAccounts() {
 
         await idbPut(BLOB_KEY, encrypted);
 
+        resetVaultAutoLock();
+
         return true;
 
     } catch (error) {
@@ -996,7 +1065,7 @@ async function saveGeneratedAccount() {
     const savePasswordToList = elements.saveToList.checked;
 
     const name = await appPrompt(
-        "Save to account list",
+        "Save account",
         "App / Service name:"
     );
 
@@ -1047,7 +1116,12 @@ async function saveGeneratedAccount() {
 
     renderAccounts();
 
-    await appAlert("Saved", "Account saved to encrypted vault.");
+    await appAlert(
+        "Saved",
+        savePasswordToList
+            ? "Account saved to the encrypted vault and included in account exports."
+            : "Account saved to the encrypted vault without an export password."
+    );
 
 }
 
@@ -1477,6 +1551,15 @@ function renderAccounts() {
     elements.accountTotal.textContent =
         `${accounts.length} account${accounts.length === 1 ? "" : "s"}`;
 
+    const search = elements.accountSearch
+        ? elements.accountSearch.value.trim().toLowerCase()
+        : "";
+
+    const visibleAccounts = accounts.filter(account =>
+        account.name.toLowerCase().includes(search) ||
+        account.username.toLowerCase().includes(search)
+    );
+
     if (accounts.length === 0) {
 
         const empty = document.createElement("div");
@@ -1492,7 +1575,21 @@ function renderAccounts() {
         return;
     }
 
-    accounts.forEach(account => {
+    if (visibleAccounts.length === 0) {
+
+        const empty = document.createElement("div");
+
+        empty.className = "empty-accounts";
+
+        empty.textContent = "No accounts match your search.";
+
+        elements.accountList.appendChild(empty);
+
+        return;
+
+    }
+
+    visibleAccounts.forEach(account => {
 
         const item = document.createElement("div");
 
@@ -1532,7 +1629,21 @@ function renderAccounts() {
         deleteButton.dataset.action = "delete";
         deleteButton.dataset.id = account.id;
 
-        buttons.append(editButton, deleteButton);
+        buttons.append(editButton);
+
+        if (account.password) {
+
+            const copyButton = document.createElement("button");
+
+            copyButton.type = "button";
+            copyButton.textContent = "Copy";
+            copyButton.dataset.action = "copy";
+            copyButton.dataset.id = account.id;
+            buttons.append(copyButton);
+
+        }
+
+        buttons.append(deleteButton);
 
         item.append(info, buttons);
 
@@ -1627,7 +1738,47 @@ function initializeAccountEvents() {
         if (button.dataset.action === "delete") {
             deleteAccount(id);
         }
+
+        if (button.dataset.action === "copy") {
+            copyAccountPassword(id);
+        }
     });
+}
+
+async function copyAccountPassword(id) {
+
+    const account = accounts.find(item => item.id === id);
+
+    if (!account || !account.password) {
+
+        await appAlert("No password", "This account does not have a saved password.");
+
+        return;
+
+    }
+
+    try {
+
+        if (navigator.clipboard && window.isSecureContext) {
+
+            await navigator.clipboard.writeText(account.password);
+
+        } else {
+
+            throw new Error("Clipboard unavailable.");
+
+        }
+
+        await appAlert("Copied", `Password for "${account.name}" copied to the clipboard.`);
+
+    } catch (error) {
+
+        console.error("Account password copy error:", error);
+
+        await appAlert("Copy error", "Unable to copy the account password.");
+
+    }
+
 }
 
 
@@ -1648,7 +1799,7 @@ function exportAccounts() {
 
         application: "VaultKey",
 
-        version: "1.7.3",
+        version: APP_VERSION,
 
         exportedAt,
 
@@ -1879,6 +2030,150 @@ async function clearAccounts() {
     renderAccounts();
 }
 
+async function lockVault() {
+
+    if (!vaultLocked && vaultPassword) {
+
+        vaultPassword = null;
+
+        vaultLocked = true;
+
+        accounts = [];
+
+        renderAccounts();
+
+        await appAlert("Vault locked", "Accounts are hidden until you unlock the vault again.");
+
+    }
+
+}
+
+function resetVaultAutoLock() {
+
+    if (!vaultPassword || vaultLocked) {
+
+        return;
+
+    }
+
+    if (autoLockTimer) {
+
+        clearTimeout(autoLockTimer);
+
+    }
+
+    autoLockTimer = setTimeout(() => {
+
+        vaultPassword = null;
+
+        vaultLocked = true;
+
+        accounts = [];
+
+        renderAccounts();
+
+    }, VAULT_AUTO_LOCK_MS);
+
+}
+
+async function backupVault() {
+
+    try {
+
+        const stored = await idbGet(BLOB_KEY);
+
+        if (!stored) {
+
+            await appAlert("Nothing to back up", "The vault is empty or has not been created.");
+
+            return;
+
+        }
+
+        const backup = JSON.stringify({
+            application: "VaultKey",
+            version: APP_VERSION,
+            exportedAt: new Date().toISOString(),
+            encryptedVault: stored
+        }, null, 2);
+
+        downloadBlob(
+            new Blob([backup], { type: "application/json;charset=utf-8" }),
+            `vaultkey-vault-${new Date().toISOString().slice(0, 10)}.vaultkey.json`
+        );
+
+        await appAlert("Backup created", "The encrypted vault backup was downloaded.");
+
+    } catch (error) {
+
+        console.error("Vault backup error:", error);
+
+        await appAlert("Backup error", "Unable to create the vault backup.");
+
+    }
+
+}
+
+async function restoreVaultFromFile(file) {
+
+    if (!file) {
+
+        return;
+
+    }
+
+    try {
+
+        const text = await file.text();
+
+        const backup = JSON.parse(text);
+
+        if (
+            backup.application !== "VaultKey" ||
+            typeof backup.encryptedVault !== "string"
+        ) {
+
+            throw new Error("Invalid VaultKey backup.");
+
+        }
+
+        JSON.parse(backup.encryptedVault);
+
+        if (!(await appConfirm(
+            "Restore backup",
+            "Replace the current encrypted vault with this backup? A current vault backup is recommended first."
+        ))) {
+
+            return;
+
+        }
+
+        await idbPut(BLOB_KEY, backup.encryptedVault);
+
+        vaultPassword = null;
+
+        vaultLocked = true;
+
+        accounts = [];
+
+        renderAccounts();
+
+        await appAlert("Backup restored", "The vault backup was restored and remains locked.");
+
+    } catch (error) {
+
+        console.error("Vault restore error:", error);
+
+        await appAlert("Restore error", "This file is not a valid VaultKey encrypted vault backup.");
+
+    } finally {
+
+        elements.restoreVaultInput.value = "";
+
+    }
+
+}
+
 
 
 /* =========================================
@@ -2052,6 +2347,41 @@ async function initializeVaultKey() {
         clearAccounts
     );
 
+    if (elements.accountSearch) {
+
+        elements.accountSearch.addEventListener(
+            "input",
+            renderAccounts
+        );
+
+    }
+
+    elements.vaultLockBtn.addEventListener(
+        "click",
+        lockVault
+    );
+
+    elements.backupVault.addEventListener(
+        "click",
+        backupVault
+    );
+
+    elements.restoreVault.addEventListener(
+        "click",
+        () => elements.restoreVaultInput.click()
+    );
+
+    elements.restoreVaultInput.addEventListener(
+        "change",
+        event => restoreVaultFromFile(event.target.files[0])
+    );
+
+    ["pointerdown", "keydown"].forEach(eventName => {
+
+        document.addEventListener(eventName, resetVaultAutoLock, { passive: true });
+
+    });
+
     // Quick guide.
 
     elements.guideBtn.addEventListener(
@@ -2091,7 +2421,7 @@ async function initializeVaultKey() {
 
     }
 
-    console.info("VaultKey v1.7.5 initialized successfully.");
+    console.info(`VaultKey v${APP_VERSION} initialized successfully.`);
 
 }
 /* START APPLICATION */

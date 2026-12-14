@@ -599,6 +599,34 @@ input:focus-visible {
     margin-top: 12px;
 }
 
+.account-toolbar {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.account-toolbar input {
+    width: 100%;
+    min-width: 0;
+    padding: 9px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #080d18;
+    color: var(--text);
+    font-size: 12px;
+}
+
+.vault-action-btn {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #334155;
+    color: var(--text);
+    padding: 8px 10px;
+    cursor: pointer;
+    font-size: 11px;
+}
+
 .saved-account {
     display: flex;
     align-items: center;
@@ -650,6 +678,7 @@ input:focus-visible {
 
 .account-actions {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     gap: 8px;
     margin-top: 10px;
