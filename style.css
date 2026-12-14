@@ -1151,6 +1151,125 @@ input:focus-visible {
     min-width: 0;
 }
 
+/* CUSTOM APP DIALOG */
+
+.app-dialog-modal {
+    width: min(460px, calc(100% - 24px));
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--panel);
+    color: var(--text);
+    box-shadow: 0 25px 100px #000b;
+    overflow: hidden;
+}
+
+.app-dialog-modal::backdrop {
+    background: #020617cc;
+    backdrop-filter: blur(6px);
+}
+
+.app-dialog-content {
+    display: flex;
+    flex-direction: column;
+}
+
+.app-dialog-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 16px 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+
+.app-dialog-header h3 {
+    font-size: 15px;
+    margin: 0;
+}
+
+.app-dialog-close {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 4px;
+    border-radius: 6px;
+}
+
+.app-dialog-close:hover {
+    color: var(--text);
+    background: #1e293b;
+}
+
+.app-dialog-body {
+    padding: 20px;
+    font-size: 13px;
+    line-height: 1.5;
+    min-height: 60px;
+}
+
+.app-dialog-prompt {
+    padding: 0 20px 16px;
+}
+
+.app-dialog-prompt input {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #080d18;
+    color: var(--text);
+    font-size: 13px;
+    outline: none;
+    box-sizing: border-box;
+}
+
+.app-dialog-prompt input:focus {
+    border-color: var(--accent);
+}
+
+.app-dialog-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 14px 20px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+}
+
+.app-dialog-footer button {
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: none;
+    background: #1e293b;
+    color: var(--text);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.app-dialog-footer button:hover {
+    background: #334155;
+}
+
+.app-dialog-footer button.primary {
+    background: var(--accent);
+    color: #fff;
+}
+
+.app-dialog-footer button.primary:hover {
+    background: #7c3aed;
+}
+
+.hidden {
+    display: none !important;
+}
+
+/* Account list min-width fixes */
 .account-list {
     min-width: 0;
 }

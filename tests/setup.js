@@ -65,6 +65,24 @@ dom.window.confirm = () => true;
 
 dom.window.prompt = () => null;
 
+// Stub <dialog> showModal/close (not fully implemented in jsdom).
+
+if (typeof HTMLDialogElement.prototype.showModal === "undefined") {
+
+    HTMLDialogElement.prototype.showModal = function () {
+
+        this.open = true;
+
+    };
+
+    HTMLDialogElement.prototype.close = function () {
+
+        this.open = false;
+
+    };
+
+}
+
 if (typeof dom.window.indexedDB === "undefined") {
 
     dom.window.indexedDB = undefined;

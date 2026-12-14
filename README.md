@@ -1,1 +1,120 @@
-"# passWordsVaultKeys" 
+# VaultKey — Secure Password Generator & Encrypted Vault
+
+**v1.7** · Client-side only · No server · No tracking
+
+VaultKey is a fully client-side password generator and account organizer. It runs entirely in your browser — nothing is ever transmitted, stored on a server, or visible to anyone but you.
+
+---
+
+## ⚡ Features
+
+### Password Generator
+- Cryptographically secure random generation via the Web Crypto API (`crypto.getRandomValues`).
+- Rejection sampling — no `Math.random()`, no modulo bias.
+- Fisher-Yates secure shuffle.
+- Configurable length (12–32) and per-category minimums (lowercase, uppercase, digits, symbols).
+- **Entropy-based strength rating** (bits, tiered from WEAK → EXCELLENT).
+- Show/hide password toggle.
+- One-click copy (secure context: HTTPS or localhost).
+
+### Account Organizer
+- Save account names, usernames/emails, and passwords.
+- Edit and delete saved accounts.
+- Export the account list as TXT or PDF.
+- Clear all saved accounts.
+
+### Encrypted Vault (AES-256)
+- Accounts are encrypted at rest with **AES-256-GCM** (key derived via PBKDF2-SHA256, 100k iterations).
+- Vault data is stored in **IndexedDB** (`VaultKeyDB`).
+- A vault password protects all stored accounts, usernames, and passwords.
+- Direct/automatic encryption — no option buttons; the vault password is prompted when needed.
+
+### Save-to-List / Vault checkboxes (Generator page)
+When generating a password you can choose:
+- **Save to account list** — adds the entry to your account list **and** shows the password in TXT/PDF exports.
+- **Save to encrypted vault** — stores the account (name, username, password) in the AES-256 encrypted vault.
+
+**Export rule:** the exported list shows the password only for entries saved with "Save to account list" checked. Vault-only entries keep the password blank (`(not saved)`).
+
+---
+
+## 🔒 Privacy & Security
+
+- Passwords are generated **locally** in your browser.
+- Nothing is transmitted over the network.
+- Account names, usernames, and passwords are **encrypted at rest** in IndexedDB.
+- No password history is maintained.
+- No user accounts, no registration, no telemetry.
+
+**Important:** Because all data is client-side, clearing your browser data (or IndexedDB) will permanently delete your saved accounts. There is no server-side recovery. Keep a backup of your exported TXT/PDF if you need one.
+
+---
+
+## 🚀 Quick Start
+
+1. Open `index.html` in a modern browser (use `http://localhost` or HTTPS for clipboard access).
+2. **Generate** a password: set length and character requirements, then click Generate.
+3. **(Optional)** Check **Save to account list** and/or **Save to encrypted vault**, then generate — you'll be prompted to name the account.
+4. **Copy** the password with the Copy button.
+5. **Save accounts** manually via the Accounts panel (name, username/email, optional password).
+6. **Export** your list as TXT or PDF from the Accounts panel.
+7. Open the **Quick Guide** (`?` button, top right) for an in-app walkthrough.
+
+---
+
+## 🛠️ Technical Details
+
+| Component | Technology |
+|-----------|------------|
+| RNG | Web Crypto API `crypto.getRandomValues` |
+| Encryption | AES-256-GCM + PBKDF2-SHA256 (100,000 iterations) |
+| Storage | IndexedDB (`VaultKeyDB`) |
+| Strength | Entropy bits = `length × log2(pool size)` |
+| PWA | Service worker + Web App Manifest |
+| Tests | Vitest + jsdom |
+
+### Entropy Rating Tiers
+| Bits | Rating |
+|------|--------|
+| < 40 | WEAK |
+| 40–59 | FAIR |
+| 60–79 | GOOD |
+| 80–119 | STRONG |
+| ≥ 120 | EXCELLENT |
+
+---
+
+## 🧪 Testing
+
+VaultKey includes a Vitest + jsdom regression suite.
+
+```bash
+# Install dependencies (one-time)
+npm install
+
+# Run the test suite
+npm test
+
+# Run in watch mode
+npm run test:watch
+```
+
+Current coverage: category totals, password generation/masking/visibility, entropy strength rating, and vault encrypt/decrypt round-trip (including wrong-password rejection).
+
+---
+
+## 📄 Version History
+
+| Version | Changes |
+|---------|---------|
+| **1.7** | Direct AES-256 vault (IndexedDB, no option buttons); generator save-to-list/vault checkboxes; export shows password only for list-saved entries; custom modal dialogs replace browser alert/confirm/prompt; updated quick guide |
+| 1.6 | Direct AES-256 vault encryption; IndexedDB storage; generator save checkboxes; removed manual vault UI buttons |
+| 1.5 | Content-Security-Policy; show/hide password toggle; entropy-based strength rating; AES-256 vault encryption; service worker; regression tests |
+| 1.4 | PWA install banner via manifest; browser native install |
+| 1.3 | PWA install banner with delayed prompt |
+
+---
+
+## 📄 License
+
+VaultKey is provided as-is for personal use. Generate and store secrets at your own risk — client-side encryption protects data at rest, but you are responsible for your vault password and browser data backups.

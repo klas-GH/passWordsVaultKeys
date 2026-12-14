@@ -645,11 +645,34 @@
                 <h3>👤 3. Account Organizer</h3>
 
                 <ul>
-                    <li>Add applications and services.</li>
+
+                    <li>Add applications, services and passwords.</li>
+
                     <li>Optionally save usernames or email addresses.</li>
+
                     <li>Edit and delete account labels.</li>
+
                     <li>Export your account list as TXT or PDF.</li>
+
                     <li>Clear all saved account information.</li>
+
+                </ul>
+
+            </section>
+
+
+            <section>
+
+                <h3>💾 4. Save to List / Vault</h3>
+
+                <ul>
+
+                    <li>When generating, check <b>Save to account list</b> to add the password to your account list and show it in exports.</li>
+
+                    <li>Check <b>Save to encrypted vault</b> to store the account in the AES-256 encrypted vault (IndexedDB).</li>
+
+                    <li>The export shows the password only when "Save to account list" is checked; vault-only entries keep the password blank.</li>
+
                 </ul>
 
             </section>
@@ -660,11 +683,17 @@
                 <h3>🔒 4. Privacy & Security</h3>
 
                 <ul>
-                    <li>Password generation uses browser cryptography.</li>
-                    <li>Passwords are not stored or transmitted.</li>
-                    <li>Account labels are encrypted at rest in browser storage.</li>
-                    <li>Account labels, usernames and passwords are encrypted at rest.</li>
+
+                    <li>Password generation uses browser cryptography (Web Crypto API).</li>
+
+                    <li>Passwords are generated locally, never transmitted.</li>
+
+                    <li>Accounts, usernames and passwords are encrypted at rest with AES-256 (PBKDF2) in IndexedDB.</li>
+
+                    <li>A vault password protects your stored data.</li>
+
                     <li>No password history is maintained.</li>
+
                 </ul>
 
             </section>
@@ -672,12 +701,14 @@
 
             <section>
 
-                <h3>📊 5. Length Rating</h3>
+                <h3>📊 6. Strength Rating</h3>
 
                 <p>
-                    The current rating is based on password
-                    length only. It is an approximate indicator,
-                    not a complete entropy or security assessment.
+
+                    The rating is entropy-based (character pool × length), shown in bits.
+
+                    It is an approximate indicator, not a complete security assessment.
+
                 </p>
 
             </section>
@@ -685,7 +716,7 @@
 
             <section>
 
-                <h3>💻 6. Browser & Devices</h3>
+                <h3>💻 7. Browser & Devices</h3>
 
                 <p>
                     VaultKey works in modern browsers on
@@ -713,16 +744,61 @@
     </dialog>
 
 
+    <!-- CUSTOM DIALOG MODAL -->
+
+    <dialog id="appDialog" class="app-dialog-modal" aria-modal="true" aria-labelledby="appDialogTitle">
+
+        <div class="app-dialog-content">
+
+            <header class="app-dialog-header">
+
+                <h3 id="appDialogTitle">Dialog</h3>
+
+                <button
+                    type="button"
+                    id="appDialogClose"
+                    class="app-dialog-close"
+                    aria-label="Close dialog"
+                >
+                    ×
+                </button>
+
+            </header>
+
+            <div class="app-dialog-body" id="appDialogBody">
+
+            </div>
+
+            <div class="app-dialog-prompt hidden" id="appDialogPrompt">
+
+                <input
+                    type="text"
+                    id="appDialogInput"
+                    placeholder=""
+                    autocomplete="off"
+                >
+
+            </div>
+
+            <footer class="app-dialog-footer" id="appDialogFooter">
+
+            </footer>
+
+        </div>
+
+    </dialog>
+
+
     <!-- FOOTER -->
 
     <footer class="app-footer">
 
         <span class="version-label">
-            VaultKey v1.6
+            VaultKey v1.7
         </span>
 
         <span class="privacy-label">
-            🔒 Generated locally · No password storage
+            🔒 Generated locally · Encrypted vault
         </span>
 
     </footer>

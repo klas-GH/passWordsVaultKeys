@@ -85,7 +85,15 @@ const elements = {
     guideDone: $("guideDone"),
 
     saveToList: $("saveToList"),
-    saveToVault: $("saveToVault")
+    saveToVault: $("saveToVault"),
+
+    appDialog: $("appDialog"),
+    appDialogTitle: $("appDialogTitle"),
+    appDialogBody: $("appDialogBody"),
+    appDialogInput: $("appDialogInput"),
+    appDialogPrompt: $("appDialogPrompt"),
+    appDialogFooter: $("appDialogFooter"),
+    appDialogClose: $("appDialogClose")
 
 };
 
@@ -151,6 +159,144 @@ function secureShuffle(array) {
     return array;
 }
 
+
+/* =========================================
+   DIALOG UTILS — custom modal dialogs
+========================================= */
+
+let dialogResolve = null;
+
+let dialogReject = null;
+
+let dialogType = "alert";
+
+function closeDialog() {
+
+    if (elements.appDialog.close) {
+
+        elements.appDialog.close();
+
+    }
+
+    dialogResolve = null;
+
+    dialogReject = null;
+
+    dialogType = "alert";
+
+}
+
+function appDialog(title, message, type = "alert", defaultValue = "") {
+
+    return new Promise((resolve, reject) => {
+
+        elements.appDialogTitle.textContent = title;
+
+        elements.appDialogBody.textContent = message;
+
+        elements.appDialogInput.value = defaultValue;
+
+        elements.appDialogInput.placeholder = "";
+
+        elements.appDialogPrompt.classList.add("hidden");
+
+        elements.appDialogFooter.innerHTML = "";
+
+        dialogType = type;
+
+        if (type === "prompt") {
+
+            elements.appDialogPrompt.classList.remove("hidden");
+
+            elements.appDialogInput.focus();
+
+        }
+
+        const okBtn = document.createElement("button");
+
+        okBtn.type = "button";
+
+        okBtn.textContent = type === "confirm" ? "OK" : "OK";
+
+        okBtn.className = "primary";
+
+        okBtn.addEventListener("click", () => {
+
+            let result = true;
+
+            if (type === "prompt") {
+
+                result = elements.appDialogInput.value;
+
+            }
+
+            closeDialog();
+
+            resolve(result);
+
+        });
+
+        elements.appDialogFooter.appendChild(okBtn);
+
+        if (type === "confirm") {
+
+            const cancelBtn = document.createElement("button");
+
+            cancelBtn.type = "button";
+
+            cancelBtn.textContent = "Cancel";
+
+            cancelBtn.addEventListener("click", () => {
+
+                closeDialog();
+
+                resolve(false);
+
+            });
+
+            elements.appDialogFooter.insertAdjacentElement("afterbegin", cancelBtn);
+
+        }
+
+        elements.appDialogClose.onclick = () => {
+
+            closeDialog();
+
+            if (type === "confirm") {
+
+                resolve(false);
+
+            } else {
+
+                resolve(null);
+
+            }
+
+        };
+
+        elements.appDialog.showModal();
+
+    });
+
+}
+
+function appAlert(title, message) {
+
+    return appDialog(title, message, "alert");
+
+}
+
+function appConfirm(title, message) {
+
+    return appDialog(title, message, "confirm");
+
+}
+
+function appPrompt(title, message, defaultValue = "") {
+
+    return appDialog(title, message, "prompt", defaultValue);
+
+}
 
 /* CATEGORY TOTAL */
 
@@ -369,9 +515,9 @@ function idbDelete(key) {
 
 /* VAULT PASSWORD PROMPT (direct, no buttons) */
 
-function promptVault(message) {
+async function promptVault(message) {
 
-    return prompt(message);
+    return appPrompt("Vault password", message);
 
 }
 
@@ -481,7 +627,7 @@ async function unlockStoredVault() {
 
         accounts = [];
 
-        alert("Incorrect vault password.");
+        await appAlert("Vault error", "Incorrect vault password.");
 
     }
 }
@@ -522,7 +668,7 @@ async function loadAccounts() {
 
         renderAccounts();
 
-        alert("Unable to read saved account data.");
+        await appAlert("Load error", "Unable to read saved account data.");
 
     }
 
@@ -546,7 +692,7 @@ async function saveAccounts() {
 
         console.error("Account saving error:", error);
 
-        alert("Unable to save accounts. Check browser storage.");
+        await appAlert("Save error", "Unable to save accounts. Check browser storage.");
 
         return false;
 
@@ -568,14 +714,15 @@ function generatePassword() {
         !window.crypto ||
         !crypto.getRandomValues
     ) {
-        alert(
+        appAlert(
+            "Secure context required",
             "Secure generation requires HTTPS or localhost."
         );
         return;
     }
 
     if (getTotalRequired() > passwordLength) {
-        alert("Character requirements exceed password length.");
+        appAlert("Length error", "Character requirements exceed password length.");
         return;
     }
 
@@ -642,7 +789,7 @@ function generatePassword() {
 
         console.error("Generation error:", error);
 
-        alert("Password generation failed.");
+        appAlert("Generation error", "Password generation failed.");
 
     }
 }
@@ -651,7 +798,10 @@ function generatePassword() {
 
 async function saveGeneratedAccount() {
 
-    const name = prompt("Save password to account list — App / Service name:");
+    const name = await appPrompt(
+        "Save to account list",
+        "App / Service name:"
+    );
 
     if (!name) {
 
@@ -659,7 +809,10 @@ async function saveGeneratedAccount() {
 
     }
 
-    const username = prompt("Username / email (optional):") || "";
+    const username = (await appPrompt(
+        "Username / email",
+        "(optional)"
+    )) || "";
 
     const account = {
 
@@ -669,7 +822,9 @@ async function saveGeneratedAccount() {
 
         username: username.slice(0, 120),
 
-        password: elements.saveToVault.checked ? currentPassword : ""
+        // Password is listed/exported only when "Save to account list" is checked.
+
+        password: elements.saveToList.checked ? currentPassword : ""
 
     };
 
@@ -689,7 +844,7 @@ async function saveGeneratedAccount() {
 
     renderAccounts();
 
-    alert("Account saved to encrypted vault.");
+    await appAlert("Saved", "Account saved to encrypted vault.");
 
 }
 
@@ -980,7 +1135,7 @@ async function copyPassword() {
 
         console.error("Clipboard error:", error);
 
-        alert("Unable to copy password. Please copy manually.");
+        appAlert("Copy error", "Unable to copy password. Please copy manually.");
 
     } finally {
 
@@ -1041,7 +1196,7 @@ async function handleAccountSubmit(event) {
     const password = elements.accountPassword.value.trim();
 
     if (!name) {
-        alert("Please enter an app or service name.");
+        await appAlert("Missing name", "Please enter an app or service name.");
         return;
     }
 
@@ -1050,7 +1205,7 @@ async function handleAccountSubmit(event) {
         username.length > 120 ||
         password.length > 200
     ) {
-        alert("Please check the maximum field lengths.");
+        await appAlert("Length error", "Please check the maximum field lengths.");
         return;
     }
 
@@ -1214,7 +1369,7 @@ async function deleteAccount(id) {
         return;
     }
 
-    if (!confirm(`Delete "${account.name}"?`)) {
+    if (!(await appConfirm("Delete account", `Delete "${account.name}"?`))) {
         return;
     }
 
@@ -1272,27 +1427,37 @@ function exportAccounts() {
 
     if (accounts.length === 0) {
 
-        alert("There are no accounts to export.");
+        appAlert("Nothing to export", "There are no accounts to export.");
 
-        return;
-    }
+        return;    }
 
     const format = elements.exportFormat.value;
     const exportedAt = new Date().toISOString();
 
     const exportData = {
+
         application: "VaultKey",
-        version: "1.4",
+
+        version: "1.7",
+
         exportedAt,
 
         notice:
-            "Account names and usernames only. No passwords stored.",
+
+            "Passwords are shown only for accounts saved with 'Save to account list'. " +
+
+            "Vault-only entries keep the password blank.",
 
         accounts: accounts.map(account => ({
+
             name: account.name,
+
             username: account.username,
-            password: ""
+
+            password: account.password || ""
+
         }))
+
     };
 
     if (format === "pdf") {
@@ -1320,7 +1485,7 @@ function exportAsTxt(data) {
         lines.push(`Account ${index + 1}:`);
         lines.push(`  Name: ${account.name}`);
         lines.push(`  Username: ${account.username}`);
-        lines.push(`  Password: ${"_".repeat(23)}`);
+        lines.push(`  Password: ${account.password || "(not saved)"}`);
         lines.push("");
     });
 
@@ -1396,7 +1561,7 @@ function exportAsPdf(data) {
         [
             `Name: ${account.name}`,
             `Username: ${account.username}`,
-            `Password: ${"_".repeat(23)}`
+            `Password: ${account.password || "(not saved)"}`
         ].forEach(text => {
 
             const line = document.createElement("p");
@@ -1479,9 +1644,10 @@ async function clearAccounts() {
         return;
     }
 
-    if (!confirm(
+    if (!(await appConfirm(
+        "Clear all accounts",
         "Delete ALL saved account names and usernames? This cannot be undone."
-    )) {
+    ))) {
         return;
     }
 
@@ -1715,7 +1881,7 @@ async function initializeVaultKey() {
 
     }
 
-    console.info("VaultKey v1.6 initialized successfully.");
+    console.info("VaultKey v1.7 initialized successfully.");
 
 }
 /* START APPLICATION */
