@@ -9,9 +9,7 @@ const dom = new JSDOM(html, {
 
     url: "http://localhost/",
 
-    runScripts: "dangerously",
-
-    resources: "usable"
+    runScripts: "dangerously"
 
 });
 
@@ -50,6 +48,12 @@ global.URL = dom.window.URL;
 global.URL.createObjectURL = dom.window.URL.createObjectURL;
 
 global.URL.revokeObjectURL = dom.window.URL.revokeObjectURL;
+
+dom.window.idbGet = async () => undefined;
+
+dom.window.idbPut = async () => {};
+
+dom.window.idbDelete = async () => {};
 
 // Stub browser dialogs / APIs not available in jsdom test env.
 

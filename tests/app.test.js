@@ -204,6 +204,122 @@ describe("VaultKey v1.6 regression", () => {
 
         });
 
+        it("uses the entered password when creating the first vault", async () => {
+
+            const originalPrompt = win().appPrompt;
+
+            const originalGet = win().idbGet;
+
+            const originalPut = win().idbPut;
+
+            let stored;
+
+            win().appPrompt = async () => "first-vault-password";
+
+            win().idbGet = async () => undefined;
+
+            win().idbPut = async (key, value) => {
+
+                stored = value;
+
+            };
+
+            try {
+
+                await win().loadAccounts();
+
+                expect(await win().saveAccounts()).toBe(true);
+
+                await expect(
+                    win().decryptAccounts(stored, "first-vault-password")
+                ).resolves.toEqual([]);
+
+            } finally {
+
+                win().appPrompt = originalPrompt;
+
+                win().idbGet = originalGet;
+
+                win().idbPut = originalPut;
+
+            }
+
+        });
+
+        it("preserves a new account when unlocking an existing vault to save", async () => {
+
+            const password = "existing-vault-password";
+
+            const originalPrompt = win().appPrompt;
+
+            const originalGet = win().idbGet;
+
+            const originalPut = win().idbPut;
+
+            const encrypted = await win().encryptAccounts(
+                [{ id: "existing", name: "Existing", username: "user", password: "secret" }],
+                password
+            );
+
+            let saved;
+
+            win().appPrompt = async () => password;
+
+            win().idbGet = async () => encrypted;
+
+            win().idbPut = async (key, value) => {
+
+                saved = value;
+
+            };
+
+            try {
+
+                await win().loadAccounts();
+
+                win().document.getElementById("accountName").value = "New account";
+
+                win().document.getElementById("accountUsername").value = "new-user";
+
+                win().document.getElementById("accountPassword").value = "new-secret";
+
+                await win().handleAccountSubmit({ preventDefault() {} });
+
+                await expect(
+                    win().decryptAccounts(saved, password)
+                ).resolves.toEqual(expect.arrayContaining([
+                    expect.objectContaining({ id: "existing", name: "Existing" }),
+                    expect.objectContaining({
+                        name: "New account",
+                        username: "new-user",
+                        password: "new-secret"
+                    })
+                ]));
+
+            } finally {
+
+                win().appPrompt = originalPrompt;
+
+                win().idbGet = originalGet;
+
+                win().idbPut = originalPut;
+
+            }
+
+        });
+
+        it("masks input in vault password prompts", async () => {
+
+            const prompt = win().appPrompt("Vault password", "Create password:", "", "password");
+
+            expect(win().document.getElementById("appDialogInput").type).toBe("password");
+
+            win().document.querySelector("#appDialogFooter button").click();
+
+            await prompt;
+
+        });
+
     });
 
 });

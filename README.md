@@ -1,6 +1,6 @@
 # VaultKey — Secure Password Generator & Encrypted Vault
 
-**v1.7.3** · Client-side only · No server · No tracking
+**v1.7.4** · Client-side only · No server · No tracking
 
 VaultKey is a fully client-side password generator and account organizer. It runs entirely in your browser — nothing is ever transmitted, stored on a server, or visible to anyone but you.
 
@@ -26,7 +26,7 @@ VaultKey is a fully client-side password generator and account organizer. It run
 ### Encrypted Vault (AES-256)
 - Accounts are encrypted at rest with **AES-256-GCM** (key derived via PBKDF2-SHA256, 100k iterations).
 - Vault data is stored in **IndexedDB** (`VaultKeyDB`).
-- A vault password protects all stored accounts, usernames, and passwords.
+- A vault password protects all stored accounts, usernames, and passwords. Password entry is masked; the first save creates a vault password, while later saves unlock the existing vault.
 - Direct/automatic encryption — no option buttons; the vault password is prompted when needed.
 
 ### Save-to-List / Vault checkboxes (Generator page)
@@ -54,7 +54,7 @@ When generating a password you can choose:
 
 1. Open `index.html` in a modern browser (use `http://localhost` or HTTPS for clipboard access).
 2. **Generate** a password: set length and character requirements, then click Generate.
-3. **(Optional)** Check **Save to account list** and/or **Save to encrypted vault**, then generate — you'll be prompted to name the account.
+3. **(Optional)** Check **Save to account list** and/or **Save to encrypted vault**, then generate — you'll be prompted to name the account. The first save also asks you to create a vault password; later saves ask you to unlock the existing vault.
 4. **Copy** the password with the Copy button.
 5. **Save accounts** manually via the Accounts panel (name, username/email, optional password).
 6. **Export** your list as TXT or PDF from the Accounts panel.
@@ -99,7 +99,7 @@ npm test
 npm run test:watch
 ```
 
-Current coverage: category totals, password generation/masking/visibility, entropy strength rating, and vault encrypt/decrypt round-trip (including wrong-password rejection).
+Current coverage: category totals, password generation/masking/visibility, entropy strength rating, vault encrypt/decrypt round-trip (including wrong-password rejection), first-time vault password setup, locked-vault save preservation, and masked vault password entry.
 
 ---
 
@@ -107,6 +107,7 @@ Current coverage: category totals, password generation/masking/visibility, entro
 
 | Version | Changes |
 |---------|---------|
+| **1.7.4** | Fixed first-time vault password setup and adding accounts to locked vaults; masked vault password entry; expanded regression tests |
 | **1.7.3** | Vault no longer forced at app start — unlock only when saving; 3-strike retry with Delete/Keep buttons; correct-password unlock errors handled gracefully |
 | **1.7.2** | Graceful vault unlock on startup: 3-strike password retry; on failure/cancel offers keep-or-reset choice (no OperationError surfaced); favicon link added |
 | **1.7.1** | Fixed CSP frame-ancestors meta warning; graceful vault unlock on startup (clears inaccessible/corrupt vault instead of erroring); added favicon link |

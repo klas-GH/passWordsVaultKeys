@@ -186,7 +186,7 @@ function closeDialog() {
 
 }
 
-function appDialog(title, message, type = "alert", defaultValue = "", okLabel = "OK", cancelLabel = "Cancel") {
+function appDialog(title, message, type = "alert", defaultValue = "", okLabel = "OK", cancelLabel = "Cancel", inputType = "text") {
 
     return new Promise((resolve, reject) => {
 
@@ -197,6 +197,8 @@ function appDialog(title, message, type = "alert", defaultValue = "", okLabel = 
         elements.appDialogInput.value = defaultValue;
 
         elements.appDialogInput.placeholder = "";
+
+        elements.appDialogInput.type = inputType;
 
         elements.appDialogPrompt.classList.add("hidden");
 
@@ -292,9 +294,9 @@ function appConfirm(title, message, okLabel = "OK", cancelLabel = "Cancel") {
 
 }
 
-function appPrompt(title, message, defaultValue = "") {
+function appPrompt(title, message, defaultValue = "", inputType = "text") {
 
-    return appDialog(title, message, "prompt", defaultValue);
+    return appDialog(title, message, "prompt", defaultValue, "OK", "Cancel", inputType);
 
 }
 
@@ -517,7 +519,7 @@ function idbDelete(key) {
 
 async function promptVault(message) {
 
-    return appPrompt("Vault password", message);
+    return appPrompt("Vault password", message, "", "password");
 
 }
 
@@ -529,7 +531,7 @@ async function ensureVaultPassword() {
 
     }
 
-    const password = promptVault(
+    const password = await promptVault(
 
         "No vault password set. Create a vault password to encrypt your accounts:"
 
@@ -581,7 +583,9 @@ async function unlockVault() {
 
             "Unlock vault",
 
-            `Enter your vault password to unlock accounts. (Attempt ${attempts} of ${MAX_ATTEMPTS})`
+            `Enter your vault password to unlock accounts. (Attempt ${attempts} of ${MAX_ATTEMPTS})`,
+            "",
+            "password"
 
         );
 
@@ -827,6 +831,18 @@ async function saveAccounts() {
 
 }
 
+async function unlockVaultBeforeAccountChange() {
+
+    if (!vaultLocked) {
+
+        return true;
+
+    }
+
+    return unlockVault();
+
+}
+
 
 /* =========================================
    VAULTKEY v1.4
@@ -925,6 +941,10 @@ function generatePassword() {
 
 async function saveGeneratedAccount() {
 
+    const generatedPassword = currentPassword;
+
+    const savePasswordToList = elements.saveToList.checked;
+
     const name = await appPrompt(
         "Save to account list",
         "App / Service name:"
@@ -941,6 +961,12 @@ async function saveGeneratedAccount() {
         "(optional)"
     )) || "";
 
+    if (!(await unlockVaultBeforeAccountChange())) {
+
+        return;
+
+    }
+
     const account = {
 
         id: createAccountId(),
@@ -951,7 +977,7 @@ async function saveGeneratedAccount() {
 
         // Password is listed/exported only when "Save to account list" is checked.
 
-        password: elements.saveToList.checked ? currentPassword : ""
+        password: savePasswordToList ? generatedPassword : ""
 
     };
 
@@ -1336,6 +1362,12 @@ async function handleAccountSubmit(event) {
         return;
     }
 
+    if (!(await unlockVaultBeforeAccountChange())) {
+
+        return;
+
+    }
+
     const previousAccounts = accounts.map(account => ({
         ...account
     }));
@@ -1401,8 +1433,9 @@ function renderAccounts() {
 
         empty.className = "empty-accounts";
 
-        empty.textContent =
-            "No accounts saved yet. Add your first account above.";
+        empty.textContent = vaultLocked
+            ? "Vault is locked. Save an account to unlock and view saved accounts."
+            : "No accounts saved yet. Add your first account above.";
 
         elements.accountList.appendChild(empty);
 
@@ -2008,7 +2041,7 @@ async function initializeVaultKey() {
 
     }
 
-    console.info("VaultKey v1.7.3 initialized successfully.");
+    console.info("VaultKey v1.7.4 initialized successfully.");
 
 }
 /* START APPLICATION */
