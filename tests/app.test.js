@@ -1,8 +1,78 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const win = () => globalThis.window;
 
-describe("VaultKey v1.8.0 regression", () => {
+async function checkClipboardClearBehavior(clipboardText, assertion) {
+
+    const originalSetTimeout = win().setTimeout;
+
+    const originalClearTimeout = win().clearTimeout;
+
+    const originalClipboard = Object.getOwnPropertyDescriptor(
+        win().navigator,
+        "clipboard"
+    );
+
+    const originalSecureContext = Object.getOwnPropertyDescriptor(
+        win(),
+        "isSecureContext"
+    );
+
+    let timeoutCallback;
+
+    const clipboard = {
+        readText: vi.fn(async () => clipboardText),
+        writeText: vi.fn(async () => {})
+    };
+
+    Object.defineProperty(win().navigator, "clipboard", {
+        configurable: true,
+        value: clipboard
+    });
+
+    Object.defineProperty(win(), "isSecureContext", {
+        configurable: true,
+        value: true
+    });
+
+    win().setTimeout = callback => {
+        timeoutCallback = callback;
+        return 1;
+    };
+
+    win().clearTimeout = () => {};
+
+    try {
+
+        win().scheduleClipboardClear("copied-secret");
+
+        await timeoutCallback();
+
+        assertion(clipboard.writeText);
+
+    } finally {
+
+        win().setTimeout = originalSetTimeout;
+
+        win().clearTimeout = originalClearTimeout;
+
+        if (originalClipboard) {
+            Object.defineProperty(win().navigator, "clipboard", originalClipboard);
+        } else {
+            delete win().navigator.clipboard;
+        }
+
+        if (originalSecureContext) {
+            Object.defineProperty(win(), "isSecureContext", originalSecureContext);
+        } else {
+            delete win().isSecureContext;
+        }
+
+    }
+
+}
+
+describe("VaultKey v1.8.1 regression", () => {
 
     beforeEach(() => {
 
@@ -22,7 +92,7 @@ describe("VaultKey v1.8.0 regression", () => {
 
             expect(
                 win().document.querySelector(".version-label").textContent.trim()
-            ).toBe("VaultKey v1.8.0");
+            ).toBe("VaultKey v1.8.1");
 
         });
 
@@ -63,6 +133,26 @@ describe("VaultKey v1.8.0 regression", () => {
             win().changeCategory("small", -1);
 
             expect(win().getTotalRequired()).toBe(8);
+
+        });
+
+        describe("clipboard auto-clear", () => {
+
+            it("clears a copied password after its timeout when it is still on the clipboard", async () => {
+
+                await checkClipboardClearBehavior("copied-secret", writeText => {
+                    expect(writeText).toHaveBeenCalledWith("");
+                });
+
+            });
+
+            it("leaves newer clipboard content untouched", async () => {
+
+                await checkClipboardClearBehavior("different-content", writeText => {
+                    expect(writeText).not.toHaveBeenCalled();
+                });
+
+            });
 
         });
 

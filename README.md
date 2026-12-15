@@ -1,6 +1,6 @@
 # VaultKey — Secure Password Generator & Encrypted Vault
 
-**v1.8.0** · Client-side only · No server · No tracking
+**v1.8.1** · Client-side only · No server · No tracking
 
 VaultKey is a fully client-side password generator and account organizer. It runs entirely in your browser — nothing is ever transmitted, stored on a server, or visible to anyone but you.
 
@@ -16,6 +16,7 @@ VaultKey is a fully client-side password generator and account organizer. It run
 - **Entropy-based strength rating** (bits, tiered from WEAK → EXCELLENT).
 - Show/hide password toggle.
 - One-click copy (secure context: HTTPS or localhost).
+- Copied passwords are cleared from the clipboard after 30 seconds when clipboard read permission is available; newer clipboard contents are never intentionally overwritten.
 
 ### Account Organizer
 - Save account names, usernames/emails, and passwords.
@@ -28,7 +29,7 @@ VaultKey is a fully client-side password generator and account organizer. It run
 - Clear all saved accounts.
 
 ### Encrypted Vault (AES-256)
-- Accounts are encrypted at rest with **AES-256-GCM** (key derived via PBKDF2-SHA256, 100k iterations).
+- Accounts are encrypted at rest with **AES-256-GCM** (key derived via PBKDF2-SHA256, 600,000 iterations).
 - Vault data is stored in **IndexedDB** (`VaultKeyDB`).
 - A vault password protects all stored accounts, usernames, and passwords. Password entry is masked; the first save creates a confirmed vault password, while later saves unlock the existing vault. Vaults affected by the earlier first-save bug are recovered and re-encrypted during unlock. Vaults automatically lock after 10 minutes without interaction.
 - Direct/automatic encryption — no option buttons; the vault password is prompted when needed.
@@ -103,7 +104,7 @@ npm test
 npm run test:watch
 ```
 
-Current coverage: category totals, password generation/masking/visibility, entropy strength rating, vault encrypt/decrypt round-trip (including wrong-password rejection), first-time vault password setup, legacy vault recovery, locked-vault save preservation, masked vault password entry, and application version consistency.
+Current coverage: category totals, password generation/masking/visibility, entropy strength rating, clipboard auto-clear and replacement safety, vault encrypt/decrypt round-trip (including wrong-password rejection), first-time vault password setup, legacy vault recovery, locked-vault save preservation, masked vault password entry, and application version consistency.
 
 ---
 
@@ -111,6 +112,7 @@ Current coverage: category totals, password generation/masking/visibility, entro
 
 | Version | Changes |
 |---------|---------|
+| **1.8.1** | Best-effort clipboard clearing after 30 seconds without overwriting newer clipboard contents; update app and service-worker cache version; correct PBKDF2 iteration count in feature documentation |
 | **1.8.0** | 600k PBKDF2 key derivation with legacy-vault compatibility; confirmed 12-character vault passwords; 10-minute inactivity auto-lock; manual lock; account search and password copy; encrypted vault backup/restore; network-first PWA updates |
 | **1.7.5** | Recover and re-encrypt vaults affected by the first-save password bug |
 | **1.7.4** | Fixed first-time vault password setup and adding accounts to locked vaults; masked vault password entry; expanded regression tests |

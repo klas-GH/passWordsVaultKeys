@@ -2,11 +2,11 @@
 "use strict";
 
 /* =========================================
-   VAULTKEY v1.8.0
+   VAULTKEY v1.8.1
    PART 1 — CONFIGURATION AND SECURITY
 ========================================= */
 
-const APP_VERSION = "1.8.0";
+const APP_VERSION = "1.8.1";
 const MIN_LENGTH = 12;
 const MAX_LENGTH = 32;
 const MIN_CATEGORY = 2;
@@ -14,6 +14,7 @@ const MAX_CATEGORY = 32;
 const VAULT_PBKDF2_ITERATIONS = 600000;
 const LEGACY_PBKDF2_ITERATIONS = 100000;
 const VAULT_AUTO_LOCK_MS = 10 * 60 * 1000;
+const CLIPBOARD_AUTO_CLEAR_MS = 30 * 1000;
 
 const STORAGE_KEY = "vaultkey_accounts_v1";
 
@@ -45,6 +46,8 @@ let accounts = [];
 let editingAccountId = null;
 
 let autoLockTimer = null;
+let clipboardClearTimer = null;
+let clipboardClearGeneration = 0;
 
 /* DOM ELEMENTS */
 
@@ -1370,6 +1373,55 @@ function togglePasswordVisibility() {
 
 /* COPY PASSWORD */
 
+function scheduleClipboardClear(password) {
+
+    clipboardClearGeneration += 1;
+
+    const generation = clipboardClearGeneration;
+
+    if (clipboardClearTimer !== null) {
+
+        clearTimeout(clipboardClearTimer);
+
+    }
+
+    clipboardClearTimer = setTimeout(async () => {
+
+        clipboardClearTimer = null;
+
+        if (
+            !navigator.clipboard ||
+            typeof navigator.clipboard.readText !== "function" ||
+            typeof navigator.clipboard.writeText !== "function" ||
+            !window.isSecureContext
+        ) {
+
+            return;
+
+        }
+
+        try {
+
+            const clipboardText = await navigator.clipboard.readText();
+
+            if (
+                generation === clipboardClearGeneration &&
+                clipboardText === password
+            ) {
+
+                await navigator.clipboard.writeText("");
+
+            }
+
+        } catch (error) {
+
+            console.info("Clipboard auto-clear unavailable:", error);
+
+        }
+
+    }, CLIPBOARD_AUTO_CLEAR_MS);
+
+}
 
 async function copyPassword() {
 
@@ -1405,6 +1457,8 @@ async function copyPassword() {
                 throw new Error("Clipboard unavailable.");
             }
         }
+
+        scheduleClipboardClear(currentPassword);
 
         elements.copyBtn.textContent = "✓ Copied!";
 
@@ -1768,6 +1822,8 @@ async function copyAccountPassword(id) {
             throw new Error("Clipboard unavailable.");
 
         }
+
+        scheduleClipboardClear(account.password);
 
         await appAlert("Copied", `Password for "${account.name}" copied to the clipboard.`);
 
