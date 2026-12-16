@@ -2,11 +2,11 @@
 "use strict";
 
 /* =========================================
-   VAULTKEY v2.0.1
+   VAULTKEY v2.0.2
    PART 1 — CONFIGURATION AND SECURITY
 ========================================= */
 
-const APP_VERSION = "2.0.1";
+const APP_VERSION = "2.0.2";
 const MIN_LENGTH = 12;
 const MAX_LENGTH = 32;
 const MIN_CATEGORY = 2;

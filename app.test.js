@@ -72,7 +72,7 @@ async function checkClipboardClearBehavior(clipboardText, assertion) {
 
 }
 
-describe("VaultKey v2.0.1 regression", () => {
+describe("VaultKey v2.0.2 regression", () => {
 
     beforeEach(() => {
 
@@ -92,7 +92,7 @@ describe("VaultKey v2.0.1 regression", () => {
 
             expect(
                 win().document.querySelector(".version-label").textContent.trim()
-            ).toBe("VaultKey v2.0.1");
+            ).toBe("VaultKey v2.0.2");
 
         });
 
@@ -1614,17 +1614,27 @@ describe("v2.0.0 theme", () => {
 
         delete win().matchMedia;
 
-        win().applyTheme("auto");
+        win().applyTheme("dark");
 
     });
 
-    it("defaults to the dark theme when the system preference is unknown", () => {
+    it("defaults to the dark theme, even when the system prefers light", () => {
 
-        expect(win().getThemePreference()).toBe("auto");
+        win().matchMedia = () => ({ matches: true, addEventListener() {} });
 
-        expect(win().applyTheme("auto")).toBe("dark");
+        expect(win().getThemePreference()).toBe("dark");
+
+        expect(win().applyTheme(win().getThemePreference())).toBe("dark");
 
         expect(root().dataset.theme).toBe("dark");
+
+    });
+
+    it("applies the saved choice at start-up and keeps dark when nothing is saved", () => {
+
+        expect(win().localStorage.getItem("vaultkey_theme")).toBeNull();
+
+        expect(win().document.getElementById("themeSelect").value).toBe("dark");
 
     });
 
@@ -1644,23 +1654,29 @@ describe("v2.0.0 theme", () => {
 
     });
 
-    it("follows the system preference in auto mode and clears the stored choice", () => {
+    it("follows the system preference only when 'Match system' is chosen", () => {
 
         win().matchMedia = () => ({ matches: true, addEventListener() {} });
 
-        win().setThemePreference("dark");
-
         expect(win().setThemePreference("auto")).toBe("light");
 
-        expect(win().localStorage.getItem("vaultkey_theme")).toBeNull();
+        expect(win().localStorage.getItem("vaultkey_theme")).toBe("auto");
+
+        expect(win().getThemePreference()).toBe("auto");
+
+        win().matchMedia = () => ({ matches: false, addEventListener() {} });
+
+        expect(win().applyTheme(win().getThemePreference())).toBe("dark");
 
     });
 
-    it("ignores invalid stored values", () => {
+    it("falls back to dark for invalid stored values", () => {
 
         win().localStorage.setItem("vaultkey_theme", "neon");
 
-        expect(win().getThemePreference()).toBe("auto");
+        expect(win().getThemePreference()).toBe("dark");
+
+        expect(win().setThemePreference("neon")).toBe("dark");
 
     });
 

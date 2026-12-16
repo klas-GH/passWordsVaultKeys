@@ -1,6 +1,6 @@
 # VaultKey — Secure Password Generator & Encrypted Vault
 
-**v2.0.1** · Client-side only · No server · No tracking
+**v2.0.2** · Client-side only · No server · No tracking
 
 VaultKey is a fully client-side password generator and account organizer. It runs entirely in your browser — nothing is ever transmitted, stored on a server, or visible to anyone but you.
 
@@ -24,7 +24,7 @@ VaultKey is a fully client-side password generator and account organizer. It run
 - CSV export prefixes name/URL/username/notes cells that start with `= + - @` with an apostrophe so spreadsheets do not run them as formulas; import removes that apostrophe again. Passwords are written exactly as stored.
 
 ### Appearance
-Settings → Appearance: match system, dark or light. Only this choice is kept in `localStorage`.
+Settings → Appearance: dark (default), light or match system. Only this choice is kept in `localStorage`.
 
 ### Passphrase mode
 - Switch **Generator → Passphrase** to build passphrases from the bundled EFF large wordlist (7,776 words, ~12.9 bits per word), 4–10 words.
@@ -132,6 +132,7 @@ Current coverage: category totals, password generation/masking/visibility, entro
 
 | Version | Changes |
 |---------|---------|
+| **2.0.2** | Dark theme is now the default; "Match system" must be chosen explicitly in Settings → Appearance (saved choices are kept) |
 | **2.0.1** | Accounts and Settings tabs fit the window height (verified from 600 px to 1080 px high and on a 390x844 phone): compact account form, one-line account rows, the account list scrolls inside the tab, import/export/backup tools moved into a collapsible section, 2x2 character counters, compact theme row |
 | **2.0.0** | Source split into separate script files (`core`, `dialogs`, `vault`, `generator`, `accounts`, `csv`, `theme`, `app`); CSV import (Chrome, Bitwarden, 1Password, LastPass, generic) with duplicate detection and preview; CSV export; warning before plain-text exports; light/dark/system theme; strength colours follow the theme; test setup loads every script listed in `index.html` |
 | **1.9.0** | Passphrase mode (EFF large wordlist, 4–10 words, separator/capitalize/number options); URL and notes fields on accounts (URL searchable, http/https links only); Change vault password (re-encrypts the vault); persistent-storage request with status line; TXT/PDF exports include URL and notes |

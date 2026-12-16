@@ -8,17 +8,22 @@
 
 const THEME_KEY = "vaultkey_theme";
 
+// Dark unless the user picks something else in Settings → Appearance.
+const DEFAULT_THEME = "dark";
+
 function getThemePreference() {
 
     try {
 
         const stored = localStorage.getItem(THEME_KEY);
 
-        return stored === "light" || stored === "dark" ? stored : "auto";
+        return stored === "light" || stored === "dark" || stored === "auto"
+            ? stored
+            : DEFAULT_THEME;
 
     } catch {
 
-        return "auto";
+        return DEFAULT_THEME;
 
     }
 
@@ -66,19 +71,11 @@ function applyTheme(preference) {
 
 function setThemePreference(preference) {
 
-    const value = preference === "light" || preference === "dark" ? preference : "auto";
+    const value = preference === "light" || preference === "auto" ? preference : "dark";
 
     try {
 
-        if (value === "auto") {
-
-            localStorage.removeItem(THEME_KEY);
-
-        } else {
-
-            localStorage.setItem(THEME_KEY, value);
-
-        }
+        localStorage.setItem(THEME_KEY, value);
 
     } catch {
 

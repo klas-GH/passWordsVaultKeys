@@ -1,9 +1,9 @@
 // =========================================
-// VAULTKEY v2.0.1 — Service Worker
+// VAULTKEY v2.0.2 — Service Worker
 // Offline PWA support: caches app shell
 // =========================================
 
-const CACHE_NAME = "vaultkey-v2.0.1";
+const CACHE_NAME = "vaultkey-v2.0.2";
 
 const APP_SHELL = [
     "./",
