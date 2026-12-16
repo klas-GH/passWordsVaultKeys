@@ -231,7 +231,7 @@
                 <input
                     type="text"
                     id="accountName"
-                    placeholder="App / Service (e.g. GitHub)"
+                    placeholder="App / Service"
                     maxlength="60"
                     autocomplete="off"
                     required
@@ -240,7 +240,7 @@
                 <input
                     type="text"
                     id="accountUsername"
-                    placeholder="Email / Username (optional)"
+                    placeholder="Username / email"
                     maxlength="120"
                     autocomplete="off"
                 >
@@ -266,7 +266,7 @@
                     id="accountNotes"
                     placeholder="Notes (optional)"
                     maxlength="1000"
-                    rows="2"
+                    rows="1"
                 ></textarea>
 
                 <button
@@ -315,7 +315,11 @@
 
             <!-- ACCOUNT ACTIONS -->
 
-            <div class="account-actions">
+            <details class="vault-tools">
+
+                <summary>Import, export &amp; vault tools</summary>
+
+                <div class="account-actions">
 
                 <label for="exportFormat">Export as:</label>
                 <select id="exportFormat">
@@ -381,6 +385,8 @@
             </p>
 
             <p class="storage-note" id="storageStatus"></p>
+
+            </details>
 
         </section>
 
@@ -693,15 +699,11 @@
 
         <section class="settings-section appearance-section">
 
-            <div class="section-heading">
-                <h2>Appearance</h2>
-            </div>
-
             <div class="passphrase-options">
 
                 <label class="option-row">
                     <span>Theme</span>
-                    <select id="themeSelect">
+                    <select id="themeSelect" aria-label="Theme">
                         <option value="auto">Match system</option>
                         <option value="dark">Dark</option>
                         <option value="light">Light</option>
@@ -987,7 +989,7 @@
     <footer class="app-footer">
 
         <span class="version-label">
-            VaultKey v2.0.0
+            VaultKey v2.0.1
         </span>
 
         <span class="privacy-label">

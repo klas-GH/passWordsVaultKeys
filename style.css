@@ -1638,3 +1638,166 @@ input:focus-visible {
 .appearance-section {
     margin-top: 18px;
 }
+
+
+/* =========================================
+   VAULTKEY v2.0.1 — compact Accounts and Settings tabs
+========================================= */
+
+/* Accounts: compact form (notes + Add share one row) */
+.account-form {
+    gap: 6px;
+}
+
+.account-form input,
+.account-form textarea {
+    padding: 9px 10px;
+}
+
+.account-form textarea {
+    grid-column: auto;
+    min-height: 0;
+    max-height: 120px;
+}
+
+.add-account-btn,
+.cancel-edit-btn {
+    padding: 9px;
+}
+
+.cancel-edit-btn {
+    grid-column: 1 / -1;
+}
+
+.account-toolbar {
+    margin-top: 8px;
+}
+
+.account-list {
+    margin-top: 8px;
+    gap: 6px;
+    align-content: start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #475569 transparent;
+}
+
+.saved-account {
+    padding: 8px 10px;
+}
+
+.saved-account-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    min-width: 0;
+}
+
+.saved-account-notes {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+}
+
+/* Rarely used buttons live in a collapsible section */
+.vault-tools {
+    margin-top: 8px;
+    padding-top: 4px;
+    border-top: 1px solid var(--border);
+}
+
+.vault-tools summary {
+    padding: 5px 2px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.vault-tools summary:hover {
+    color: var(--text);
+}
+
+.vault-tools[open] summary {
+    margin-bottom: 4px;
+}
+
+/* Settings: 2 x 2 character counters, tighter spacing */
+.categories {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+
+.category {
+    padding: 8px;
+    gap: 6px;
+}
+
+.category-info {
+    gap: 8px;
+}
+
+.category-icon {
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+}
+
+.counter {
+    gap: 6px;
+}
+
+.counter-btn {
+    width: 26px;
+    height: 26px;
+}
+
+.categories-section {
+    margin-top: 14px;
+}
+
+.strength-section {
+    margin-top: 12px;
+    padding: 10px 12px;
+}
+
+.appearance-section {
+    margin-top: 12px;
+}
+
+@media (max-width: 380px) {
+
+    .categories {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Desktop: the tab fills the window; only the account list scrolls */
+@media (min-width: 700px) {
+
+    #accountsPanel.active {
+        display: flex;
+        flex-direction: column;
+    }
+
+    #accountsPanel .accounts-section {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    #accountsPanel .account-list {
+        flex: 1 1 auto;
+        min-height: 150px;
+    }
+}
+
+/* Mobile: page scrolls, but the list is capped so tools stay near */
+@media (max-width: 699px) {
+
+    .account-list {
+        max-height: 40dvh;
+    }
+}

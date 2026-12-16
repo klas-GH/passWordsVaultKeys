@@ -1,6 +1,6 @@
 # VaultKey — Secure Password Generator & Encrypted Vault
 
-**v2.0.0** · Client-side only · No server · No tracking
+**v2.0.1** · Client-side only · No server · No tracking
 
 VaultKey is a fully client-side password generator and account organizer. It runs entirely in your browser — nothing is ever transmitted, stored on a server, or visible to anyone but you.
 
@@ -132,6 +132,7 @@ Current coverage: category totals, password generation/masking/visibility, entro
 
 | Version | Changes |
 |---------|---------|
+| **2.0.1** | Accounts and Settings tabs fit the window height (verified from 600 px to 1080 px high and on a 390x844 phone): compact account form, one-line account rows, the account list scrolls inside the tab, import/export/backup tools moved into a collapsible section, 2x2 character counters, compact theme row |
 | **2.0.0** | Source split into separate script files (`core`, `dialogs`, `vault`, `generator`, `accounts`, `csv`, `theme`, `app`); CSV import (Chrome, Bitwarden, 1Password, LastPass, generic) with duplicate detection and preview; CSV export; warning before plain-text exports; light/dark/system theme; strength colours follow the theme; test setup loads every script listed in `index.html` |
 | **1.9.0** | Passphrase mode (EFF large wordlist, 4–10 words, separator/capitalize/number options); URL and notes fields on accounts (URL searchable, http/https links only); Change vault password (re-encrypts the vault); persistent-storage request with status line; TXT/PDF exports include URL and notes |
 | **1.8.2** | PDF export uses a print stylesheet and cleans up after printing; generator no longer prompts to save on every regeneration (explicit Save button); editing an account keeps its password; visible locked-vault banner with Unlock button; locking clears forms; cancelling unlock no longer offers vault deletion (separate Reset vault with typed DELETE confirmation); 30-second lockout after 3 failed attempts; dialogs resolve correctly on Escape |

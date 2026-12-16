@@ -242,7 +242,13 @@ function renderAccounts() {
         username.textContent =
             account.username || "No username saved";
 
-        info.append(name, username);
+        const meta = document.createElement("div");
+
+        meta.className = "saved-account-meta";
+
+        meta.append(username);
+
+        info.append(name, meta);
 
         const href = safeUrl(account.url);
 
@@ -256,7 +262,7 @@ function renderAccounts() {
             link.rel = "noopener noreferrer";
             link.textContent = new URL(href).hostname;
 
-            info.append(link);
+            meta.append(link);
 
         }
 

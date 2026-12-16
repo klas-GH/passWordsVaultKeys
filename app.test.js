@@ -1,0 +1,1740 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
+const win = () => globalThis.window;
+
+async function checkClipboardClearBehavior(clipboardText, assertion) {
+
+    const originalSetTimeout = win().setTimeout;
+
+    const originalClearTimeout = win().clearTimeout;
+
+    const originalClipboard = Object.getOwnPropertyDescriptor(
+        win().navigator,
+        "clipboard"
+    );
+
+    const originalSecureContext = Object.getOwnPropertyDescriptor(
+        win(),
+        "isSecureContext"
+    );
+
+    let timeoutCallback;
+
+    const clipboard = {
+        readText: vi.fn(async () => clipboardText),
+        writeText: vi.fn(async () => {})
+    };
+
+    Object.defineProperty(win().navigator, "clipboard", {
+        configurable: true,
+        value: clipboard
+    });
+
+    Object.defineProperty(win(), "isSecureContext", {
+        configurable: true,
+        value: true
+    });
+
+    win().setTimeout = callback => {
+        timeoutCallback = callback;
+        return 1;
+    };
+
+    win().clearTimeout = () => {};
+
+    try {
+
+        win().scheduleClipboardClear("copied-secret");
+
+        await timeoutCallback();
+
+        assertion(clipboard.writeText);
+
+    } finally {
+
+        win().setTimeout = originalSetTimeout;
+
+        win().clearTimeout = originalClearTimeout;
+
+        if (originalClipboard) {
+            Object.defineProperty(win().navigator, "clipboard", originalClipboard);
+        } else {
+            delete win().navigator.clipboard;
+        }
+
+        if (originalSecureContext) {
+            Object.defineProperty(win(), "isSecureContext", originalSecureContext);
+        } else {
+            delete win().isSecureContext;
+        }
+
+    }
+
+}
+
+describe("VaultKey v2.0.1 regression", () => {
+
+    beforeEach(() => {
+
+        win().localStorage.clear();
+
+    });
+
+    afterEach(() => {
+
+        win().localStorage.clear();
+
+    });
+
+    describe("category totals", () => {
+
+        it("shows the current application version", () => {
+
+            expect(
+                win().document.querySelector(".version-label").textContent.trim()
+            ).toBe("VaultKey v2.0.1");
+
+        });
+
+        it("defaults to 8 required (2 per category)", () => {
+
+            expect(win().getTotalRequired()).toBe(8);
+
+        });
+
+        it("computes pool size from all four enabled categories", () => {
+
+            const pool = win().getPoolSize();
+
+            expect(pool).toBeGreaterThan(0);
+
+            expect(pool).toBe(26 + 26 + 10 + 29);
+
+        });
+
+        it("raises then lowers a category back to the default total", () => {
+
+            win().changeCategory("small", 1);
+
+            expect(win().getTotalRequired()).toBe(9);
+
+            win().changeCategory("small", -1);
+
+            expect(win().getTotalRequired()).toBe(8);
+
+        });
+
+        it("does not go below the minimum of 2 per category", () => {
+
+            win().changeCategory("small", -1);
+
+            win().changeCategory("small", -1);
+
+            win().changeCategory("small", -1);
+
+            expect(win().getTotalRequired()).toBe(8);
+
+        });
+
+        describe("clipboard auto-clear", () => {
+
+            it("clears a copied password after its timeout when it is still on the clipboard", async () => {
+
+                await checkClipboardClearBehavior("copied-secret", writeText => {
+                    expect(writeText).toHaveBeenCalledWith("");
+                });
+
+            });
+
+            it("leaves newer clipboard content untouched", async () => {
+
+                await checkClipboardClearBehavior("different-content", writeText => {
+                    expect(writeText).not.toHaveBeenCalled();
+                });
+
+            });
+
+        });
+
+    });
+
+    describe("password generation", () => {
+
+        it("generates a non-empty password of the configured length", () => {
+
+            win().generatePassword();
+
+            const display = win().document.getElementById("password").textContent;
+
+            expect(display).toBeTruthy();
+
+            expect(display.length).toBeGreaterThan(0);
+
+        });
+
+        it("masks the password by default", () => {
+
+            win().generatePassword();
+
+            const display = win().document.getElementById("password").textContent;
+
+            expect(/^•+$/.test(display)).toBe(true);
+
+        });
+
+        it("reveals the password when visibility is toggled on", () => {
+
+            win().generatePassword();
+
+            const before = win().document.getElementById("password").textContent;
+
+            win().togglePasswordVisibility();
+
+            const after = win().document.getElementById("password").textContent;
+
+            expect(after).not.toBe(before);
+
+            expect(/^•+$/.test(before)).toBe(true);
+
+            expect(!/^•+$/.test(after)).toBe(true);
+
+        });
+
+    });
+
+    describe("strength rating", () => {
+
+        it("shows an entropy-based rating after generation", () => {
+
+            win().generatePassword();
+
+            const text = win().document.getElementById("strengthText").textContent;
+
+            expect(text).toMatch(/bits$/);
+
+            expect(
+
+                ["WEAK","FAIR","GOOD","STRONG","EXCELLENT"]
+
+                    .some(r => text.startsWith(r))
+
+            ).toBe(true);
+
+        });
+
+        it("rates a longer password with more entropy bits", () => {
+
+            win().generatePassword();
+
+            const shortBits = Number(
+
+                win().document.getElementById("strengthText").textContent
+
+                    .match(/\d+/)[0]
+
+            );
+
+            const lengthInput = win().document.getElementById("length");
+
+            lengthInput.value = "32";
+
+            win().updatePasswordLength();
+
+            const longBits = Number(
+
+                win().document.getElementById("strengthText").textContent
+
+                    .match(/\d+/)[0]
+
+            );
+
+            expect(longBits).toBeGreaterThan(shortBits);
+
+        });
+
+    });
+
+    describe("vault encryption", () => {
+
+        it("encrypts and decrypts accounts round-trip", async () => {
+
+            const accounts = [
+
+                { id: "1", name: "GitHub", username: "octocat", password: "s3cret" },
+
+                { id: "2", name: "Example", username: "user@example.com", password: "pass" }
+
+            ];
+
+            const encrypted = await win().encryptAccounts(accounts, "vault-pass-123");
+
+            expect(encrypted).not.toBe(JSON.stringify(accounts));
+
+            const parsed = JSON.parse(encrypted);
+
+            expect(parsed).toHaveProperty("salt");
+
+            expect(parsed).toHaveProperty("iv");
+
+            expect(parsed).toHaveProperty("ciphertext");
+            expect(parsed.iterations).toBe(600000);
+
+            const decrypted = await win().decryptAccounts(encrypted, "vault-pass-123");
+
+            expect(decrypted).toEqual(accounts);
+
+        });
+
+        it("fails to decrypt with a wrong vault password", async () => {
+
+            const encrypted = await win().encryptAccounts(
+
+                [{ id: "1", name: "GitHub", username: "octocat", password: "s3cret" }],
+
+                "correct-pass"
+
+            );
+
+            await expect(
+
+                win().decryptAccounts(encrypted, "wrong-pass")
+
+            ).rejects.toThrow();
+
+        });
+
+        it("uses the entered password when creating the first vault", async () => {
+
+            const originalPrompt = win().appPrompt;
+
+            const originalGet = win().idbGet;
+
+            const originalPut = win().idbPut;
+
+            let stored;
+
+            win().appPrompt = async () => "first-vault-password";
+
+            win().idbGet = async () => undefined;
+
+            win().idbPut = async (key, value) => {
+
+                stored = value;
+
+            };
+
+            try {
+
+                await win().loadAccounts();
+
+                expect(await win().saveAccounts()).toBe(true);
+
+                await expect(
+                    win().decryptAccounts(stored, "first-vault-password")
+                ).resolves.toEqual([]);
+
+            } finally {
+
+                win().appPrompt = originalPrompt;
+
+                win().idbGet = originalGet;
+
+                win().idbPut = originalPut;
+
+            }
+
+        });
+
+        it("preserves a new account when unlocking an existing vault to save", async () => {
+
+            const password = "existing-vault-password";
+
+            const originalPrompt = win().appPrompt;
+
+            const originalGet = win().idbGet;
+
+            const originalPut = win().idbPut;
+
+            const encrypted = await win().encryptAccounts(
+                [{ id: "existing", name: "Existing", username: "user", password: "secret" }],
+                password
+            );
+
+            let saved;
+
+            win().appPrompt = async () => password;
+
+            win().idbGet = async () => encrypted;
+
+            win().idbPut = async (key, value) => {
+
+                saved = value;
+
+            };
+
+            try {
+
+                await win().loadAccounts();
+
+                win().document.getElementById("accountName").value = "New account";
+
+                win().document.getElementById("accountUsername").value = "new-user";
+
+                win().document.getElementById("accountPassword").value = "new-secret";
+
+                await win().handleAccountSubmit({ preventDefault() {} });
+
+                await expect(
+                    win().decryptAccounts(saved, password)
+                ).resolves.toEqual(expect.arrayContaining([
+                    expect.objectContaining({ id: "existing", name: "Existing" }),
+                    expect.objectContaining({
+                        name: "New account",
+                        username: "new-user",
+                        password: "new-secret"
+                    })
+                ]));
+
+            } finally {
+
+                win().appPrompt = originalPrompt;
+
+                win().idbGet = originalGet;
+
+                win().idbPut = originalPut;
+
+            }
+
+        });
+
+        it("recovers and re-encrypts vaults created by the old first-save bug", async () => {
+
+            const oldVault = await win().encryptAccounts(
+                [{ id: "legacy", name: "Legacy", username: "user", password: "secret" }],
+                "[object Promise]"
+            );
+
+            const password = "new-vault-password";
+
+            const originalPrompt = win().appPrompt;
+
+            const originalAlert = win().appAlert;
+
+            const originalGet = win().idbGet;
+
+            const originalPut = win().idbPut;
+
+            let migrated;
+
+            win().appPrompt = async () => password;
+
+            win().appAlert = async () => true;
+
+            win().idbGet = async () => oldVault;
+
+            win().idbPut = async (key, value) => {
+
+                migrated = value;
+
+            };
+
+            try {
+
+                await win().loadAccounts();
+
+                expect(await win().unlockVault()).toBe(true);
+
+                await expect(
+                    win().decryptAccounts(migrated, password)
+                ).resolves.toEqual([
+                    { id: "legacy", name: "Legacy", username: "user", password: "secret", url: "", notes: "" }
+                ]);
+
+            } finally {
+
+                win().appPrompt = originalPrompt;
+
+                win().appAlert = originalAlert;
+
+                win().idbGet = originalGet;
+
+                win().idbPut = originalPut;
+
+            }
+
+        });
+
+        it("masks input in vault password prompts", async () => {
+
+            const prompt = win().appPrompt("Vault password", "Create password:", "", "password");
+
+            expect(win().document.getElementById("appDialogInput").type).toBe("password");
+
+            win().document.querySelector("#appDialogFooter button").click();
+
+            await prompt;
+
+        });
+
+    });
+
+});
+
+
+/* =========================================================
+   v1.8.2 / v1.9.0 tests
+   Shared helpers: fresh in-memory vault store, prompt stubs.
+========================================================= */
+
+const $ = id => globalThis.window.document.getElementById(id);
+
+const PW = "vault-test-password-1";
+
+const readBlob = blob => new Promise((resolve, reject) => {
+
+    const reader = new (win().FileReader)();
+
+    reader.onload = () => resolve(reader.result);
+
+    reader.onerror = () => reject(reader.error);
+
+    reader.readAsText(blob);
+
+});
+
+const SAVED_FUNCTIONS = [
+    "appPrompt", "appAlert", "appConfirm",
+    "idbGet", "idbPut", "idbDelete",
+    "downloadBlob", "print"
+];
+
+describe("v1.8.2+ behaviour", () => {
+
+    let originals;
+
+    let alerts;
+
+    // In-memory replacement for IndexedDB.
+    function makeStore(initial) {
+
+        const store = { value: initial, puts: [], deletes: 0 };
+
+        win().idbGet = async () => store.value;
+
+        win().idbPut = async (key, value) => {
+
+            store.value = value;
+
+            store.puts.push(value);
+
+        };
+
+        win().idbDelete = async () => {
+
+            store.value = undefined;
+
+            store.deletes += 1;
+
+        };
+
+        return store;
+
+    }
+
+    function stubPrompts(answers) {
+
+        const fn = vi.fn(async title => {
+
+            const answer = typeof answers === "function" ? answers(title) : answers[title];
+
+            return answer === undefined ? null : answer;
+
+        });
+
+        win().appPrompt = fn;
+
+        return fn;
+
+    }
+
+    async function resetState(initial) {
+
+        win().lockVaultNow("");
+
+        const store = makeStore(initial);
+
+        await win().loadAccounts();
+
+        win().resetAccountForm();
+
+        return store;
+
+    }
+
+    async function submitAccount(fields) {
+
+        $("accountName").value = fields.name ?? "";
+
+        $("accountUsername").value = fields.username ?? "";
+
+        $("accountPassword").value = fields.password ?? "";
+
+        $("accountUrl").value = fields.url ?? "";
+
+        $("accountNotes").value = fields.notes ?? "";
+
+        await win().handleAccountSubmit({ preventDefault() {} });
+
+    }
+
+    const visibleText = () => {
+
+        if (/^•+$/.test($("password").textContent)) {
+
+            win().togglePasswordVisibility();
+
+        }
+
+        return $("password").textContent;
+
+    };
+
+    beforeEach(() => {
+
+        originals = {};
+
+        SAVED_FUNCTIONS.forEach(name => { originals[name] = win()[name]; });
+
+        alerts = [];
+
+        win().appAlert = async (title, message) => { alerts.push({ title, message }); return true; };
+
+    });
+
+    afterEach(() => {
+
+        SAVED_FUNCTIONS.forEach(name => { win()[name] = originals[name]; });
+
+        win().lockVaultNow("");
+
+        if (win().document.getElementById("print-export")) {
+
+            win().document.getElementById("print-export").remove();
+
+        }
+
+        win().document.body.classList.remove("printing");
+
+        $("saveToList").checked = false;
+
+        win().setGeneratorMode("chars");
+
+        vi.restoreAllMocks();
+
+    });
+
+    describe("dialogs", () => {
+
+        it("resolves a confirm dialog with false when Escape is pressed", async () => {
+
+            const promise = win().appConfirm("Title", "Message");
+
+            $("appDialog").dispatchEvent(new (win().Event)("cancel", { cancelable: true }));
+
+            await expect(promise).resolves.toBe(false);
+
+        });
+
+        it("resolves a prompt dialog with null when Escape is pressed", async () => {
+
+            const promise = win().appPrompt("Title", "Message", "", "password");
+
+            $("appDialog").dispatchEvent(new (win().Event)("cancel", { cancelable: true }));
+
+            await expect(promise).resolves.toBeNull();
+
+        });
+
+        it("clears the typed password from the dialog input after closing", async () => {
+
+            const promise = win().appPrompt("Vault password", "Enter:", "", "password");
+
+            $("appDialogInput").value = "typed-secret";
+
+            win().document.querySelector("#appDialogFooter button.primary").click();
+
+            await expect(promise).resolves.toBe("typed-secret");
+
+            expect($("appDialogInput").value).toBe("");
+
+        });
+
+    });
+
+    describe("accounts: URL, notes and editing", () => {
+
+        it("keeps the saved password when an account is edited", async () => {
+
+            const store = await resetState();
+
+            stubPrompts({ "Vault password": PW, "Confirm vault password": PW });
+
+            await submitAccount({ name: "GitHub", username: "octo", password: "p@ss-1", url: "github.com", notes: "work" });
+
+            let saved = await win().decryptAccounts(store.value, PW);
+
+            expect(saved).toHaveLength(1);
+
+            expect(saved[0]).toMatchObject({ password: "p@ss-1", url: "https://github.com", notes: "work" });
+
+            win().editAccount(saved[0].id);
+
+            expect($("accountPassword").value).toBe("p@ss-1");
+
+            expect($("accountUrl").value).toBe("https://github.com");
+
+            expect($("accountNotes").value).toBe("work");
+
+            $("accountName").value = "GitHub renamed";
+
+            await win().handleAccountSubmit({ preventDefault() {} });
+
+            saved = await win().decryptAccounts(store.value, PW);
+
+            expect(saved).toHaveLength(1);
+
+            expect(saved[0]).toMatchObject({ name: "GitHub renamed", password: "p@ss-1", url: "https://github.com" });
+
+        });
+
+        it("rejects non-http(s) URLs without saving", async () => {
+
+            const store = await resetState();
+
+            stubPrompts({ "Vault password": PW, "Confirm vault password": PW });
+
+            await submitAccount({ name: "Bad", url: "javascript:alert(1)" });
+
+            expect(alerts.some(a => a.title === "Invalid URL")).toBe(true);
+
+            expect(store.puts).toHaveLength(0);
+
+        });
+
+        it("renders a safe external link and finds accounts by URL", async () => {
+
+            await resetState();
+
+            stubPrompts({ "Vault password": PW, "Confirm vault password": PW });
+
+            await submitAccount({ name: "Mail", url: "https://mail.example.org/login", notes: "line1" });
+
+            const link = win().document.querySelector("#accountList a.saved-account-link");
+
+            expect(link.href).toBe("https://mail.example.org/login");
+
+            expect(link.textContent).toBe("mail.example.org");
+
+            expect(link.rel).toContain("noopener");
+
+            $("accountSearch").value = "example.org";
+
+            win().renderAccounts();
+
+            expect(win().document.querySelectorAll("#accountList .saved-account")).toHaveLength(1);
+
+            $("accountSearch").value = "no-such-thing";
+
+            win().renderAccounts();
+
+            expect(win().document.querySelectorAll("#accountList .saved-account")).toHaveLength(0);
+
+            $("accountSearch").value = "";
+
+        });
+
+        it("accepts only http and https in safeUrl", () => {
+
+            expect(win().safeUrl("https://a.example/x")).toBe("https://a.example/x");
+
+            expect(win().safeUrl("http://a.example/")).toBe("http://a.example/");
+
+            expect(win().safeUrl("javascript:alert(1)")).toBe("");
+
+            expect(win().safeUrl("data:text/html,hi")).toBe("");
+
+            expect(win().safeUrl("not a url")).toBe("");
+
+            expect(win().safeUrl("")).toBe("");
+
+        });
+
+        it("fills missing url/notes and trims oversized fields when normalizing", () => {
+
+            const result = win().normalizeAccounts([
+                { id: "a", name: "N", username: "u" },
+                { id: "b", name: "N", username: "u", password: "p", url: "x".repeat(400), notes: "y".repeat(2000) }
+            ]);
+
+            expect(result[0]).toEqual({ id: "a", name: "N", username: "u", password: "", url: "", notes: "" });
+
+            expect(result[1].url).toHaveLength(300);
+
+            expect(result[1].notes).toHaveLength(1000);
+
+        });
+
+    });
+
+    describe("generator saving", () => {
+
+        it("never prompts to save while regenerating", () => {
+
+            const prompts = stubPrompts({});
+
+            $("saveToList").checked = true;
+
+            win().generatePassword();
+
+            win().generatePassword();
+
+            win().changeCategory("small", 1);
+
+            expect(prompts).not.toHaveBeenCalled();
+
+        });
+
+        it("saves the generated password only when the checkbox is ticked", async () => {
+
+            const store = await resetState();
+
+            stubPrompts({
+                "Save account": "Gmail",
+                "Username / email": "me@example.com",
+                "Vault password": PW,
+                "Confirm vault password": PW
+            });
+
+            $("saveToList").checked = true;
+
+            win().generatePassword();
+
+            const generated = visibleText();
+
+            await win().saveGeneratedAccount();
+
+            $("saveToList").checked = false;
+
+            await win().saveGeneratedAccount();
+
+            const saved = await win().decryptAccounts(store.value, PW);
+
+            expect(saved).toHaveLength(2);
+
+            expect(saved[0]).toMatchObject({ name: "Gmail", username: "me@example.com", password: generated });
+
+            expect(saved[1].password).toBe("");
+
+        });
+
+    });
+
+    describe("vault locking and unlocking", () => {
+
+        it("clears the form and shows a banner with the reason when locked", async () => {
+
+            await resetState();
+
+            stubPrompts({ "Vault password": PW, "Confirm vault password": PW });
+
+            await submitAccount({ name: "Secret site", password: "pw" });
+
+            $("accountName").value = "half-typed";
+
+            win().lockVaultNow("Vault locked automatically after 10 minutes of inactivity.");
+
+            expect($("accountName").value).toBe("");
+
+            expect($("vaultStatus").classList.contains("hidden")).toBe(false);
+
+            expect($("vaultStatusText").textContent).toContain("automatically");
+
+            expect($("accountList").textContent).toContain("locked");
+
+            expect($("vaultLockBtn").disabled).toBe(true);
+
+        });
+
+        it("keeps the vault intact when the unlock prompt is cancelled", async () => {
+
+            const encrypted = await win().encryptAccounts([{ id: "1", name: "A", username: "u", password: "p" }], PW);
+
+            const store = await resetState(encrypted);
+
+            stubPrompts(() => null);
+
+            expect(await win().unlockVault()).toBe(false);
+
+            expect(store.deletes).toBe(0);
+
+            expect(store.value).toBe(encrypted);
+
+        });
+
+        it("locks out after 3 wrong passwords without deleting, and Reset vault clears the lockout", async () => {
+
+            vi.spyOn(win().console, "error").mockImplementation(() => {});
+
+            const encrypted = await win().encryptAccounts([{ id: "1", name: "A", username: "u", password: "p" }], PW);
+
+            const store = await resetState(encrypted);
+
+            const prompts = stubPrompts(() => "definitely-wrong-password");
+
+            expect(await win().unlockVault()).toBe(false);
+
+            expect(prompts).toHaveBeenCalledTimes(3);
+
+            expect(store.deletes).toBe(0);
+
+            expect(store.value).toBe(encrypted);
+
+            expect(alerts.some(a => a.title === "Vault still locked")).toBe(true);
+
+            // Immediately trying again is refused without prompting.
+            expect(await win().unlockVault()).toBe(false);
+
+            expect(prompts).toHaveBeenCalledTimes(3);
+
+            expect(alerts.at(-1).title).toBe("Too many attempts");
+
+            // Explicit reset needs a typed DELETE.
+            win().appConfirm = async () => true;
+
+            stubPrompts({ "Confirm reset": "delete" });
+
+            await win().resetVault();
+
+            expect(store.deletes).toBe(0);
+
+            stubPrompts({ "Confirm reset": "DELETE" });
+
+            await win().resetVault();
+
+            expect(store.deletes).toBe(1);
+
+            // Lockout cleared: a new vault can be created and used again.
+            expect(await win().unlockVault()).toBe(true);
+
+        });
+
+    });
+
+    describe("change vault password", () => {
+
+        it("re-encrypts the vault with the new password", async () => {
+
+            const OLD = "old-vault-password-1";
+
+            const NEW = "new-vault-password-2";
+
+            const store = await resetState();
+
+            stubPrompts({ "Vault password": OLD, "Confirm vault password": OLD });
+
+            await submitAccount({ name: "Bank", username: "me", password: "pw", notes: "n" });
+
+            stubPrompts({
+                "Change vault password": OLD,
+                "New vault password": NEW,
+                "Confirm new vault password": NEW
+            });
+
+            await win().changeVaultPassword();
+
+            const migrated = await win().decryptAccounts(store.value, NEW);
+
+            expect(migrated).toHaveLength(1);
+
+            expect(migrated[0]).toMatchObject({ name: "Bank", password: "pw", notes: "n" });
+
+            await expect(win().decryptAccounts(store.value, OLD)).rejects.toThrow();
+
+            expect(alerts.some(a => a.title === "Vault password changed")).toBe(true);
+
+        });
+
+        it("does nothing when the current password is wrong", async () => {
+
+            const store = await resetState();
+
+            stubPrompts({ "Vault password": PW, "Confirm vault password": PW });
+
+            await submitAccount({ name: "Bank" });
+
+            const putsBefore = store.puts.length;
+
+            stubPrompts({ "Change vault password": "wrong-current-pass" });
+
+            await win().changeVaultPassword();
+
+            expect(store.puts).toHaveLength(putsBefore);
+
+            expect(alerts.some(a => a.title === "Wrong password")).toBe(true);
+
+        });
+
+    });
+
+    describe("passphrase mode", () => {
+
+        function configure({ words = 6, separator = " ", capitalize = false, number = false }) {
+
+            $("wordCount").value = String(words);
+
+            $("wordSeparator").value = separator;
+
+            $("wordCapitalize").checked = capitalize;
+
+            $("wordNumber").checked = number;
+
+            win().updateWordCount();
+
+        }
+
+        it("bundles the 7,776-word EFF list", () => {
+
+            const list = win().VAULTKEY_WORDLIST;
+
+            expect(list).toHaveLength(7776);
+
+            expect(new Set(list).size).toBe(7776);
+
+        });
+
+        it("builds a passphrase of random list words with the right entropy", () => {
+
+            win().setGeneratorMode("passphrase");
+
+            configure({ words: 6 });
+
+            const words = visibleText().split(" ");
+
+            expect(words).toHaveLength(6);
+
+            words.forEach(word => expect(win().VAULTKEY_WORDLIST).toContain(word));
+
+            expect($("strengthText").textContent).toBe("GOOD · 78 bits");
+
+            expect($("charSettings").classList.contains("hidden")).toBe(true);
+
+            expect($("passphraseSettings").classList.contains("hidden")).toBe(false);
+
+        });
+
+        it("applies capitalization, separator and number options", () => {
+
+            win().setGeneratorMode("passphrase");
+
+            configure({ words: 5, separator: "_", capitalize: true, number: true });
+
+            const parts = visibleText().split("_");
+
+            expect(parts).toHaveLength(6);
+
+            parts.slice(0, 5).forEach(word => expect(word[0]).toBe(word[0].toUpperCase()));
+
+            expect(parts[5]).toMatch(/^\d{1,2}$/);
+
+            expect($("strengthText").textContent).toBe("GOOD · 71 bits");
+
+        });
+
+        it("rates 10 words as EXCELLENT and returns to character mode cleanly", () => {
+
+            win().setGeneratorMode("passphrase");
+
+            configure({ words: 10 });
+
+            expect($("strengthText").textContent).toBe("EXCELLENT · 129 bits");
+
+            win().setGeneratorMode("chars");
+
+            expect($("charSettings").classList.contains("hidden")).toBe(false);
+
+            expect($("strengthText").textContent).toMatch(/bits$/);
+
+            expect(visibleText()).not.toContain(" ");
+
+        });
+
+    });
+
+    describe("exports", () => {
+
+        const data = {
+            application: "VaultKey",
+            version: "test",
+            exportedAt: "2026-01-01T00:00:00.000Z",
+            notice: "n",
+            accounts: [{ name: "Site", username: "me", password: "pw", url: "https://s.example", notes: "a\nb" }]
+        };
+
+        it("includes URL and notes in the TXT export", async () => {
+
+            let blob;
+
+            win().downloadBlob = b => { blob = b; };
+
+            win().exportAsTxt(data);
+
+            const text = await readBlob(blob);
+
+            expect(text).toContain("URL: https://s.example");
+
+            expect(text).toContain("Notes: a / b");
+
+        });
+
+        it("shows a print overlay and removes it after printing finishes", () => {
+
+            win().print = vi.fn();
+
+            win().exportAsPdf(data);
+
+            expect(win().print).toHaveBeenCalledTimes(1);
+
+            expect($("print-export")).not.toBeNull();
+
+            expect(win().document.body.classList.contains("printing")).toBe(true);
+
+            win().dispatchEvent(new (win().Event)("afterprint"));
+
+            expect($("print-export")).toBeNull();
+
+            expect(win().document.body.classList.contains("printing")).toBe(false);
+
+        });
+
+        it("lets the user close the print overlay manually", () => {
+
+            win().print = vi.fn();
+
+            win().exportAsPdf(data);
+
+            win().document.querySelectorAll("#print-export .print-toolbar button")[1].click();
+
+            expect($("print-export")).toBeNull();
+
+            expect(win().document.body.classList.contains("printing")).toBe(false);
+
+        });
+
+    });
+
+    describe("storage status", () => {
+
+        const setStorage = value => Object.defineProperty(win().navigator, "storage", { configurable: true, value });
+
+        afterEach(() => { delete win().navigator.storage; });
+
+        it("reports persistent, non-persistent and unsupported storage", async () => {
+
+            setStorage({ persisted: async () => true });
+
+            await win().updateStorageStatus();
+
+            expect($("storageStatus").textContent).toMatch(/persistent/);
+
+            setStorage({ persisted: async () => false });
+
+            await win().updateStorageStatus();
+
+            expect($("storageStatus").textContent).toMatch(/not guaranteed/);
+
+            delete win().navigator.storage;
+
+            await win().updateStorageStatus();
+
+            expect($("storageStatus").textContent).toMatch(/not supported/);
+
+        });
+
+    });
+
+});
+
+
+/* =========================================================
+   v2.0.0 tests: file layout, CSV import/export, theme
+========================================================= */
+
+import fs from "fs";
+import path from "path";
+
+const ROOT = path.resolve(__dirname, "..");
+
+describe("v2.0.0 file layout", () => {
+
+    const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+
+    const scripts = [...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map(match => match[1]);
+
+    it("loads wordlist.js first and app.js (start-up) last", () => {
+
+        expect(scripts[0]).toBe("wordlist.js");
+
+        expect(scripts.at(-1)).toBe("app.js");
+
+        expect(scripts.indexOf("core.js")).toBeLessThan(scripts.indexOf("vault.js"));
+
+    });
+
+    it("has every listed script on disk and in the service-worker cache list", () => {
+
+        const worker = fs.readFileSync(path.join(ROOT, "service-worker.js"), "utf8");
+
+        scripts.forEach(file => {
+
+            expect(fs.existsSync(path.join(ROOT, file))).toBe(true);
+
+            expect(worker).toContain(`"./${file}"`);
+
+        });
+
+    });
+
+    it("exposes functions from every script on the window", () => {
+
+        ["secureRandomInt", "appDialog", "encryptAccounts", "generatePassphrase",
+         "handleAccountSubmit", "parseCsv", "applyTheme", "initializeVaultKey"]
+            .forEach(name => expect(typeof win()[name]).toBe("function"));
+
+    });
+
+});
+
+describe("v2.0.0 CSV", () => {
+
+    let originals;
+
+    let alerts;
+
+    function memoryStore(initial) {
+
+        const store = { value: initial, puts: [] };
+
+        win().idbGet = async () => store.value;
+
+        win().idbPut = async (key, value) => { store.value = value; store.puts.push(value); };
+
+        win().idbDelete = async () => { store.value = undefined; };
+
+        return store;
+
+    }
+
+    function answers(map) {
+
+        win().appPrompt = vi.fn(async title => (map[title] === undefined ? null : map[title]));
+
+    }
+
+    async function freshVault() {
+
+        win().lockVaultNow("");
+
+        const store = memoryStore(undefined);
+
+        await win().loadAccounts();
+
+        win().resetAccountForm();
+
+        answers({ "Vault password": PW, "Confirm vault password": PW });
+
+        return store;
+
+    }
+
+    async function addAccount(fields) {
+
+        $("accountName").value = fields.name;
+
+        $("accountUsername").value = fields.username || "";
+
+        $("accountPassword").value = fields.password || "";
+
+        $("accountUrl").value = fields.url || "";
+
+        $("accountNotes").value = fields.notes || "";
+
+        await win().handleAccountSubmit({ preventDefault() {} });
+
+    }
+
+    const csvFile = text => ({ size: text.length, text: async () => text });
+
+    beforeEach(() => {
+
+        originals = {};
+
+        SAVED_FUNCTIONS.forEach(name => { originals[name] = win()[name]; });
+
+        alerts = [];
+
+        win().appAlert = async (title, message) => { alerts.push({ title, message }); return true; };
+
+    });
+
+    afterEach(() => {
+
+        SAVED_FUNCTIONS.forEach(name => { win()[name] = originals[name]; });
+
+        win().lockVaultNow("");
+
+        $("exportFormat").value = "txt";
+
+    });
+
+    describe("parsing", () => {
+
+        it("handles quotes, escaped quotes, embedded newlines, CRLF and a BOM", () => {
+
+            const text = '\uFEFFname,note\r\n"A, B","say ""hi"""\r\nplain,"line1\nline2"\r\n';
+
+            expect(win().parseCsv(text)).toEqual([
+                ["name", "note"],
+                ["A, B", 'say "hi"'],
+                ["plain", "line1\nline2"]
+            ]);
+
+        });
+
+        it("detects semicolon and tab delimiters and drops blank lines", () => {
+
+            expect(win().parseCsv("a;b\n1;2\n\n")).toEqual([["a", "b"], ["1", "2"]]);
+
+            expect(win().parseCsv("a\tb\n1\t2")).toEqual([["a", "b"], ["1", "2"]]);
+
+        });
+
+        it("rejects an unterminated quoted field", () => {
+
+            expect(() => win().parseCsv('a,b\n"oops,1')).toThrow();
+
+        });
+
+    });
+
+    describe("mapping to accounts", () => {
+
+        it("reads Chrome-style columns", () => {
+
+            const rows = win().parseCsv("name,url,username,password,note\nGitHub,github.com,octo,pw1,work\n");
+
+            const { accounts } = win().mapCsvAccounts(rows, []);
+
+            expect(accounts).toHaveLength(1);
+
+            expect(accounts[0]).toMatchObject({
+                name: "GitHub", url: "https://github.com", username: "octo", password: "pw1", notes: "work"
+            });
+
+            expect(typeof accounts[0].id).toBe("string");
+
+        });
+
+        it("reads Bitwarden-style columns, first URI only, skipping cards", () => {
+
+            const csv = [
+                "folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp",
+                ',0,login,Mail,,,0,"https://mail.example.com\nhttps://alt.example.com",me@x.com,secret,',
+                ",0,card,Visa,,,0,,,,"
+            ].join("\n");
+
+            const result = win().mapCsvAccounts(win().parseCsv(csv), []);
+
+            expect(result.accounts).toHaveLength(1);
+
+            expect(result.accounts[0]).toMatchObject({
+                name: "Mail", url: "https://mail.example.com", username: "me@x.com", password: "secret"
+            });
+
+            expect(result.invalid).toBe(1);
+
+        });
+
+        it("names a row after its URL host when the name is empty, and drops unsafe URLs", () => {
+
+            const rows = win().parseCsv("name,url,username,password\n,https://shop.example.com/a,u,p\nSite,javascript:alert(1),u2,p2\n");
+
+            const { accounts } = win().mapCsvAccounts(rows, []);
+
+            expect(accounts[0].name).toBe("shop.example.com");
+
+            expect(accounts[1].url).toBe("");
+
+        });
+
+        it("skips duplicates (existing and within the file) without comparing passwords", () => {
+
+            const existing = [{ id: "1", name: "GitHub", username: "octo", password: "old", url: "https://github.com", notes: "" }];
+
+            const rows = win().parseCsv("name,url,username,password\nGitHub,https://github.com,octo,new\nNew,,u,p\nnew,,U,p\n");
+
+            const result = win().mapCsvAccounts(rows, existing);
+
+            expect(result.accounts.map(a => a.name)).toEqual(["New"]);
+
+            expect(result.duplicates).toBe(2);
+
+        });
+
+        it("skips rows whose username or password would have to be truncated", () => {
+
+            const rows = win().parseCsv(`name,username,password\nLong,u,${"x".repeat(201)}\nOk,u,${"x".repeat(200)}\n`);
+
+            const result = win().mapCsvAccounts(rows, []);
+
+            expect(result.accounts.map(a => a.name)).toEqual(["Ok"]);
+
+            expect(result.tooLong).toBe(1);
+
+        });
+
+        it("rejects unknown headers and files without data rows", () => {
+
+            expect(() => win().mapCsvAccounts(win().parseCsv("foo,bar\n1,2"), [])).toThrow(/Unrecognized/);
+
+            expect(() => win().mapCsvAccounts(win().parseCsv("name,password"), [])).toThrow(/no data rows/);
+
+        });
+
+    });
+
+    describe("export format", () => {
+
+        it("round-trips accounts, leaving passwords exactly as stored", () => {
+
+            const list = [
+                { id: "1", name: 'A "quoted", name', username: "u", password: "=pw+1,\"x\"", url: "https://a.example", notes: "l1\nl2" },
+                { id: "2", name: "=cmd|calc", username: "@me", password: "-secret", url: "", notes: "+1" }
+            ];
+
+            const csv = win().buildCsv(list);
+
+            expect(csv.split("\r\n")[0]).toBe("name,url,username,password,note");
+
+            // Formula guard on every field except the password.
+            expect(csv).toContain("'=cmd|calc");
+
+            expect(csv).toContain(",-secret,");
+
+            const { accounts } = win().mapCsvAccounts(win().parseCsv(csv), []);
+
+            expect(accounts.map(({ id, ...rest }) => rest)).toEqual(list.map(({ id, ...rest }) => rest));
+
+        });
+
+    });
+
+    describe("import flow", () => {
+
+        it("imports new accounts into the encrypted vault after confirmation", async () => {
+
+            const store = await freshVault();
+
+            await addAccount({ name: "Existing", username: "me", password: "pw" });
+
+            const confirm = vi.fn(async () => true);
+
+            win().appConfirm = confirm;
+
+            await win().importCsvFromFile(csvFile(
+                "name,url,username,password,note\nExisting,,me,whatever,\nNewSite,new.example,bob,pw2,hello\n"
+            ));
+
+            expect(confirm).toHaveBeenCalledTimes(1);
+
+            expect(confirm.mock.calls[0][1]).toContain("Import 1 account");
+
+            expect(confirm.mock.calls[0][1]).toContain("1 duplicate");
+
+            const saved = await win().decryptAccounts(store.value, PW);
+
+            expect(saved.map(a => a.name)).toEqual(["Existing", "NewSite"]);
+
+            expect(saved[1]).toMatchObject({ username: "bob", password: "pw2", url: "https://new.example", notes: "hello" });
+
+            expect(alerts.some(a => a.title === "Import complete")).toBe(true);
+
+        });
+
+        it("saves nothing when the confirmation is declined", async () => {
+
+            const store = await freshVault();
+
+            await addAccount({ name: "Existing" });
+
+            const putsBefore = store.puts.length;
+
+            win().appConfirm = async () => false;
+
+            await win().importCsvFromFile(csvFile("name,password\nX,1\n"));
+
+            expect(store.puts).toHaveLength(putsBefore);
+
+        });
+
+        it("refuses oversized and malformed files", async () => {
+
+            await freshVault();
+
+            await win().importCsvFromFile({ size: 3 * 1024 * 1024, text: async () => "" });
+
+            expect(alerts.at(-1).title).toBe("File too large");
+
+            await win().importCsvFromFile(csvFile('a,b\n"broken'));
+
+            expect(alerts.at(-1).title).toBe("Import error");
+
+            await win().importCsvFromFile(csvFile("foo,bar\n1,2"));
+
+            expect(alerts.at(-1).message).toMatch(/Unrecognized/);
+
+        });
+
+    });
+
+    describe("export flow", () => {
+
+        const dataAccount = { name: "Site", username: "me", password: "pw", url: "https://s.example", notes: "n" };
+
+        it("asks for confirmation before a plain-text export and respects Cancel", async () => {
+
+            await freshVault();
+
+            await addAccount(dataAccount);
+
+            const download = vi.fn();
+
+            win().downloadBlob = download;
+
+            const confirm = vi.fn(async () => false);
+
+            win().appConfirm = confirm;
+
+            await win().exportAccounts();
+
+            expect(confirm).toHaveBeenCalledTimes(1);
+
+            expect(confirm.mock.calls[0][1]).toContain("UNENCRYPTED");
+
+            expect(download).not.toHaveBeenCalled();
+
+        });
+
+        it("downloads a CSV when confirmed", async () => {
+
+            await freshVault();
+
+            await addAccount(dataAccount);
+
+            let blob;
+
+            let filename;
+
+            win().downloadBlob = (b, name) => { blob = b; filename = name; };
+
+            win().appConfirm = async () => true;
+
+            $("exportFormat").value = "csv";
+
+            await win().exportAccounts();
+
+            expect(filename).toBe("vaultkey-accounts.csv");
+
+            const text = await readBlob(blob);
+
+            expect(text).toContain("name,url,username,password,note");
+
+            expect(text).toContain("Site,https://s.example,me,pw,n");
+
+        });
+
+        it("does not warn when no account has a password", async () => {
+
+            await freshVault();
+
+            await addAccount({ name: "NoPw" });
+
+            win().downloadBlob = vi.fn();
+
+            const confirm = vi.fn(async () => true);
+
+            win().appConfirm = confirm;
+
+            await win().exportAccounts();
+
+            expect(confirm).not.toHaveBeenCalled();
+
+            expect(win().downloadBlob).toHaveBeenCalledTimes(1);
+
+        });
+
+        it("refuses to export while the vault is locked", async () => {
+
+            await freshVault();
+
+            await addAccount(dataAccount);
+
+            win().lockVaultNow("");
+
+            win().downloadBlob = vi.fn();
+
+            await win().exportAccounts();
+
+            expect(alerts.at(-1).title).toBe("Vault locked");
+
+            expect(win().downloadBlob).not.toHaveBeenCalled();
+
+        });
+
+    });
+
+});
+
+describe("v2.0.0 theme", () => {
+
+    const root = () => win().document.documentElement;
+
+    afterEach(() => {
+
+        win().localStorage.clear();
+
+        delete win().matchMedia;
+
+        win().applyTheme("auto");
+
+    });
+
+    it("defaults to the dark theme when the system preference is unknown", () => {
+
+        expect(win().getThemePreference()).toBe("auto");
+
+        expect(win().applyTheme("auto")).toBe("dark");
+
+        expect(root().dataset.theme).toBe("dark");
+
+    });
+
+    it("stores an explicit choice and updates the browser theme colour", () => {
+
+        expect(win().setThemePreference("light")).toBe("light");
+
+        expect(root().dataset.theme).toBe("light");
+
+        expect(win().localStorage.getItem("vaultkey_theme")).toBe("light");
+
+        expect(win().document.querySelector('meta[name="theme-color"]').content).toBe("#e2e8f0");
+
+        win().setThemePreference("dark");
+
+        expect(win().document.querySelector('meta[name="theme-color"]').content).toBe("#080d18");
+
+    });
+
+    it("follows the system preference in auto mode and clears the stored choice", () => {
+
+        win().matchMedia = () => ({ matches: true, addEventListener() {} });
+
+        win().setThemePreference("dark");
+
+        expect(win().setThemePreference("auto")).toBe("light");
+
+        expect(win().localStorage.getItem("vaultkey_theme")).toBeNull();
+
+    });
+
+    it("ignores invalid stored values", () => {
+
+        win().localStorage.setItem("vaultkey_theme", "neon");
+
+        expect(win().getThemePreference()).toBe("auto");
+
+    });
+
+    it("changes theme from the Settings select", () => {
+
+        const select = win().document.getElementById("themeSelect");
+
+        select.value = "light";
+
+        select.dispatchEvent(new (win().Event)("change"));
+
+        expect(root().dataset.theme).toBe("light");
+
+        expect(win().getThemePreference()).toBe("light");
+
+    });
+
+    it("ships light-theme variables in the stylesheet", () => {
+
+        const css = fs.readFileSync(path.join(ROOT, "style.css"), "utf8");
+
+        expect(css).toContain(':root[data-theme="light"]');
+
+        expect(css).toContain("--rate-excellent");
+
+    });
+
+});
+
+
+describe("v2.0.1 compact layout", () => {
+
+    it("keeps the rarely used account tools inside a collapsible section", () => {
+
+        const tools = win().document.querySelector("details.vault-tools");
+
+        expect(tools).not.toBeNull();
+
+        expect(tools.open).toBe(false);
+
+        ["exportAccounts", "exportFormat", "clearAccounts", "backupVault", "restoreVault",
+         "importCsv", "changeVaultPassword", "resetVault", "storageStatus"]
+            .forEach(id => expect(tools.querySelector("#" + id)).not.toBeNull());
+
+    });
+
+    it("shows username and website on one meta line per account", async () => {
+
+        win().lockVaultNow("");
+
+        win().idbGet = async () => undefined;
+
+        win().idbPut = async () => {};
+
+        await win().loadAccounts();
+
+        win().appPrompt = async () => "layout-test-password";
+
+        win().document.getElementById("accountName").value = "Layout";
+
+        win().document.getElementById("accountUsername").value = "me";
+
+        win().document.getElementById("accountUrl").value = "layout.example.com";
+
+        await win().handleAccountSubmit({ preventDefault() {} });
+
+        const meta = win().document.querySelector("#accountList .saved-account-meta");
+
+        expect(meta.querySelector("small").textContent).toBe("me");
+
+        expect(meta.querySelector("a.saved-account-link").textContent).toBe("layout.example.com");
+
+        win().lockVaultNow("");
+
+    });
+
+});
