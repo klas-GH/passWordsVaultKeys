@@ -1,6 +1,6 @@
 # VaultKey — Secure Password Generator & Encrypted Vault
 
-**v1.8.1** · Client-side only · No server · No tracking
+**v1.8.2** · Client-side only · No server · No tracking
 
 VaultKey is a fully client-side password generator and account organizer. It runs entirely in your browser — nothing is ever transmitted, stored on a server, or visible to anyone but you.
 
@@ -23,7 +23,8 @@ VaultKey is a fully client-side password generator and account organizer. It run
 - Edit and delete saved accounts.
 - Search accounts by name or username.
 - Copy a saved account password from the account list.
-- Manually lock the vault and automatically lock it after 10 minutes of inactivity.
+- Manually lock the vault and automatically lock it after 10 minutes of inactivity; a banner with an **Unlock vault** button shows when locked.
+- **Reset vault** deletes a vault whose password is lost (typed `DELETE` confirmation).
 - Download an encrypted vault backup and restore it from a VaultKey JSON backup.
 - Export the account list as TXT or PDF.
 - Clear all saved accounts.
@@ -34,12 +35,11 @@ VaultKey is a fully client-side password generator and account organizer. It run
 - A vault password protects all stored accounts, usernames, and passwords. Password entry is masked; the first save creates a confirmed vault password, while later saves unlock the existing vault. Vaults affected by the earlier first-save bug are recovered and re-encrypted during unlock. Vaults automatically lock after 10 minutes without interaction.
 - Direct/automatic encryption — no option buttons; the vault password is prompted when needed.
 
-### Save-to-List / Vault checkboxes (Generator page)
-When generating a password you can choose:
-- **Save to account list** — adds the entry to your account list **and** shows the password in TXT/PDF exports.
-- **Save to encrypted vault** — stores the account (name, username, password) in the AES-256 encrypted vault.
+### Saving a generated password (Generator page)
+Click **Save to encrypted vault** under the generated password to store it as an account (you are asked for a name and username). Regenerating or changing settings never triggers a save.
+- **Store the password with the account** (checkbox) — when ticked, the password itself is saved and shown in TXT/PDF exports. When unticked, only the name and username are saved.
 
-**Export rule:** the exported list shows the password only for entries saved with "Save to account list" checked. Vault-only entries keep the password blank (`(not saved)`).
+**Export rule:** the exported list shows the password only for entries saved with the password stored. Other entries show `(not saved)`.
 
 ---
 
@@ -59,7 +59,7 @@ When generating a password you can choose:
 
 1. Open `index.html` in a modern browser (use `http://localhost` or HTTPS for clipboard access).
 2. **Generate** a password: set length and character requirements, then click Generate.
-3. **(Optional)** Check **Save to account list** and/or **Save to encrypted vault**, then generate — you'll be prompted to name the account. The first save also asks you to create a vault password; later saves ask you to unlock the existing vault.
+3. **(Optional)** Click **Save to encrypted vault** under the password — you'll be prompted to name the account. The first save also asks you to create a vault password; later saves ask you to unlock the existing vault.
 4. **Copy** the password with the Copy button.
 5. **Save accounts** manually via the Accounts panel (name, username/email, optional password).
 6. **Export** your list as TXT or PDF from the Accounts panel.
@@ -112,6 +112,7 @@ Current coverage: category totals, password generation/masking/visibility, entro
 
 | Version | Changes |
 |---------|---------|
+| **1.8.2** | PDF export uses a print stylesheet and cleans up after printing; generator no longer prompts to save on every regeneration (explicit Save button); editing an account keeps its password; visible locked-vault banner with Unlock button; locking clears forms; cancelling unlock no longer offers vault deletion (separate Reset vault with typed DELETE confirmation); 30-second lockout after 3 failed attempts; dialogs resolve correctly on Escape |
 | **1.8.1** | Best-effort clipboard clearing after 30 seconds without overwriting newer clipboard contents; update app and service-worker cache version; correct PBKDF2 iteration count in feature documentation |
 | **1.8.0** | 600k PBKDF2 key derivation with legacy-vault compatibility; confirmed 12-character vault passwords; 10-minute inactivity auto-lock; manual lock; account search and password copy; encrypted vault backup/restore; network-first PWA updates |
 | **1.7.5** | Recover and re-encrypt vaults affected by the first-save password bug |

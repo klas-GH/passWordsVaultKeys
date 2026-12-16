@@ -2,11 +2,11 @@
 "use strict";
 
 /* =========================================
-   VAULTKEY v1.8.1
+   VAULTKEY v1.8.2
    PART 1 — CONFIGURATION AND SECURITY
 ========================================= */
 
-const APP_VERSION = "1.8.1";
+const APP_VERSION = "1.8.2";
 const MIN_LENGTH = 12;
 const MAX_LENGTH = 32;
 const MIN_CATEGORY = 2;
@@ -48,6 +48,13 @@ let editingAccountId = null;
 let autoLockTimer = null;
 let clipboardClearTimer = null;
 let clipboardClearGeneration = 0;
+
+let lockReason = "";
+let failedUnlockAttempts = 0;
+let unlockLockoutUntil = 0;
+
+const UNLOCK_MAX_ATTEMPTS = 3;
+const UNLOCK_LOCKOUT_MS = 30 * 1000;
 
 /* DOM ELEMENTS */
 
@@ -99,7 +106,12 @@ const elements = {
     guideDone: $("guideDone"),
 
     saveToList: $("saveToList"),
-    saveToVault: $("saveToVault"),
+    saveGeneratedBtn: $("saveGeneratedBtn"),
+
+    vaultStatus: $("vaultStatus"),
+    vaultStatusText: $("vaultStatusText"),
+    unlockVaultBtn: $("unlockVaultBtn"),
+    resetVault: $("resetVault"),
 
     appDialog: $("appDialog"),
     appDialogTitle: $("appDialogTitle"),
@@ -186,7 +198,7 @@ let dialogType = "alert";
 
 function closeDialog() {
 
-    if (elements.appDialog.close) {
+    if (elements.appDialog.open) {
 
         elements.appDialog.close();
 
@@ -202,7 +214,39 @@ function closeDialog() {
 
 function appDialog(title, message, type = "alert", defaultValue = "", okLabel = "OK", cancelLabel = "Cancel", inputType = "text") {
 
-    return new Promise((resolve, reject) => {
+    return new Promise(resolve => {
+
+        const isPrompt = type === "prompt";
+
+        const cancelValue = type === "confirm" ? false : null;
+
+        let settled = false;
+
+        // Single exit point: OK, Cancel, the X button and Escape all end here.
+        const finish = result => {
+
+            if (settled) {
+
+                return;
+
+            }
+
+            settled = true;
+
+            elements.appDialog.oncancel = null;
+
+            elements.appDialogClose.onclick = null;
+
+            elements.appDialogInput.onkeydown = null;
+
+            // Do not leave typed passwords in the hidden input.
+            elements.appDialogInput.value = "";
+
+            closeDialog();
+
+            resolve(result);
+
+        };
 
         elements.appDialogTitle.textContent = title;
 
@@ -214,19 +258,11 @@ function appDialog(title, message, type = "alert", defaultValue = "", okLabel = 
 
         elements.appDialogInput.type = inputType;
 
-        elements.appDialogPrompt.classList.add("hidden");
+        elements.appDialogPrompt.classList.toggle("hidden", !isPrompt);
 
         elements.appDialogFooter.innerHTML = "";
 
         dialogType = type;
-
-        if (type === "prompt") {
-
-            elements.appDialogPrompt.classList.remove("hidden");
-
-            elements.appDialogInput.focus();
-
-        }
 
         const okBtn = document.createElement("button");
 
@@ -238,17 +274,7 @@ function appDialog(title, message, type = "alert", defaultValue = "", okLabel = 
 
         okBtn.addEventListener("click", () => {
 
-            let result = true;
-
-            if (type === "prompt") {
-
-                result = elements.appDialogInput.value;
-
-            }
-
-            closeDialog();
-
-            resolve(result);
+            finish(isPrompt ? elements.appDialogInput.value : true);
 
         });
 
@@ -262,39 +288,26 @@ function appDialog(title, message, type = "alert", defaultValue = "", okLabel = 
 
             cancelBtn.textContent = cancelLabel;
 
-            cancelBtn.addEventListener("click", () => {
-
-                closeDialog();
-
-                resolve(false);
-
-            });
+            cancelBtn.addEventListener("click", () => finish(false));
 
             elements.appDialogFooter.insertAdjacentElement("afterbegin", cancelBtn);
 
         }
 
-        elements.appDialogClose.onclick = () => {
+        elements.appDialogClose.onclick = () => finish(cancelValue);
 
-            closeDialog();
+        // Escape key: fires synchronously on user action only.
+        elements.appDialog.oncancel = event => {
 
-            if (type === "confirm") {
+            event.preventDefault();
 
-                resolve(false);
-
-            } else {
-
-                resolve(null);
-
-            }
+            finish(cancelValue);
 
         };
 
-        elements.appDialog.showModal();
-
         elements.appDialogInput.onkeydown = event => {
 
-            if (event.key === "Enter" && type === "prompt") {
+            if (event.key === "Enter" && isPrompt) {
 
                 event.preventDefault();
 
@@ -303,6 +316,18 @@ function appDialog(title, message, type = "alert", defaultValue = "", okLabel = 
             }
 
         };
+
+        elements.appDialog.showModal();
+
+        if (isPrompt) {
+
+            elements.appDialogInput.focus();
+
+        } else {
+
+            okBtn.focus();
+
+        }
 
     });
 
@@ -659,6 +684,24 @@ async function ensureVaultPassword() {
 
 /* UNLOCK VAULT (on demand only — never forced at app start) */
 
+function completeUnlock(password) {
+
+    vaultPassword = password;
+
+    vaultLocked = false;
+
+    lockReason = "";
+
+    failedUnlockAttempts = 0;
+
+    unlockLockoutUntil = 0;
+
+    resetVaultAutoLock();
+
+    renderAccounts();
+
+}
+
 async function unlockVault() {
 
     const stored = await idbGet(BLOB_KEY);
@@ -669,6 +712,8 @@ async function unlockVault() {
 
         accounts = [];
 
+        renderAccounts();
+
         return true;
 
     }
@@ -677,19 +722,29 @@ async function unlockVault() {
 
     accounts = [];
 
-    const MAX_ATTEMPTS = 3;
+    const waitMs = unlockLockoutUntil - Date.now();
 
-    let attempts = 0;
+    if (waitMs > 0) {
 
-    while (attempts < MAX_ATTEMPTS) {
+        await appAlert(
 
-        attempts++;
+            "Too many attempts",
+
+            `Wait ${Math.ceil(waitMs / 1000)} seconds before trying to unlock again.`
+
+        );
+
+        return false;
+
+    }
+
+    while (failedUnlockAttempts < UNLOCK_MAX_ATTEMPTS) {
 
         const password = await appPrompt(
 
             "Unlock vault",
 
-            `Enter your vault password to unlock accounts. (Attempt ${attempts} of ${MAX_ATTEMPTS})`,
+            `Enter your vault password to unlock accounts. (Attempt ${failedUnlockAttempts + 1} of ${UNLOCK_MAX_ATTEMPTS})`,
             "",
             "password"
 
@@ -697,37 +752,10 @@ async function unlockVault() {
 
         if (!password) {
 
-            const keep = await appConfirm(
-
-                "Keep vault?",
-
-                "Keep the existing encrypted vault (locked) or delete it and start with an empty vault?",
-
-                "Keep", "Delete"
-
-            );
-
-            if (keep) {
-
-                vaultLocked = true;
-
-                renderAccounts();
-
-                return false;
-
-            }
-
-            await idbDelete(BLOB_KEY);
-
-            vaultPassword = null;
-
-            vaultLocked = false;
-
-            accounts = [];
-
+            // Cancelled: the vault stays locked and untouched.
             renderAccounts();
 
-            return true;
+            return false;
 
         }
 
@@ -737,13 +765,7 @@ async function unlockVault() {
 
             accounts = normalizeAccounts(decrypted);
 
-            vaultPassword = password;
-
-            vaultLocked = false;
-
-            resetVaultAutoLock();
-
-            renderAccounts();
+            completeUnlock(password);
 
             return true;
 
@@ -769,13 +791,7 @@ async function unlockVault() {
 
                 await idbPut(BLOB_KEY, migrated);
 
-                vaultPassword = password;
-
-                vaultLocked = false;
-
-                resetVaultAutoLock();
-
-                renderAccounts();
+                completeUnlock(password);
 
                 await appAlert(
 
@@ -791,7 +807,9 @@ async function unlockVault() {
 
             console.error("Vault unlock error:", error);
 
-            if (attempts < MAX_ATTEMPTS) {
+            failedUnlockAttempts++;
+
+            if (failedUnlockAttempts < UNLOCK_MAX_ATTEMPTS) {
 
                 await appAlert(
 
@@ -801,49 +819,25 @@ async function unlockVault() {
 
                 );
 
-                continue;
-
             }
-
-            const keep = await appConfirm(
-
-                "Keep vault?",
-
-                "Incorrect vault password after 3 attempts. Keep the existing encrypted vault (locked) or delete it and start with an empty vault?",
-
-                "Keep", "Delete"
-
-            );
-
-            if (keep) {
-
-                vaultLocked = true;
-
-                accounts = [];
-
-                renderAccounts();
-
-                return false;
-
-            }
-
-            await idbDelete(BLOB_KEY);
-
-            vaultPassword = null;
-
-            vaultLocked = false;
-
-            accounts = [];
-
-            renderAccounts();
-
-            await appAlert("Vault reset", "The old vault was deleted. Starting with an empty vault.");
-
-            return true;
 
         }
 
     }
+
+    failedUnlockAttempts = 0;
+
+    unlockLockoutUntil = Date.now() + UNLOCK_LOCKOUT_MS;
+
+    renderAccounts();
+
+    await appAlert(
+
+        "Vault still locked",
+
+        `Incorrect password ${UNLOCK_MAX_ATTEMPTS} times. Your vault was NOT deleted. Try again in ${UNLOCK_LOCKOUT_MS / 1000} seconds, or restore a backup. If the password is lost for good, use "Reset vault" in the Accounts tab.`
+
+    );
 
     return false;
 
@@ -862,6 +856,107 @@ async function clearVault() {
     await idbDelete(BLOB_KEY);
 
     renderAccounts();
+
+}
+
+/* RESET VAULT (explicit, typed confirmation) */
+
+async function resetVault() {
+
+    let stored;
+
+    try {
+
+        stored = await idbGet(BLOB_KEY);
+
+    } catch (error) {
+
+        console.error("Vault reset error:", error);
+
+        await appAlert("Reset error", "Unable to read vault storage.");
+
+        return;
+
+    }
+
+    if (!stored) {
+
+        await appAlert("No vault", "There is no saved vault to reset.");
+
+        return;
+
+    }
+
+    const proceed = await appConfirm(
+
+        "Reset vault",
+
+        "This permanently deletes the encrypted vault and everything in it. If you might still remember the password, cancel and use Backup vault first.",
+
+        "Continue",
+
+        "Cancel"
+
+    );
+
+    if (!proceed) {
+
+        return;
+
+    }
+
+    const typed = await appPrompt(
+
+        "Confirm reset",
+
+        "Type DELETE (capital letters) to permanently delete the vault."
+
+    );
+
+    if (typed !== "DELETE") {
+
+        await appAlert("Reset cancelled", "Nothing was deleted.");
+
+        return;
+
+    }
+
+    try {
+
+        await clearVault();
+
+        resetAccountForm();
+
+        failedUnlockAttempts = 0;
+
+        unlockLockoutUntil = 0;
+
+        lockReason = "";
+
+        renderAccounts();
+
+        await appAlert("Vault reset", "The vault was deleted. You can create a new one by saving an account.");
+
+    } catch (error) {
+
+        console.error("Vault reset error:", error);
+
+        await appAlert("Reset error", "Unable to delete the vault.");
+
+    }
+
+}
+
+/* VAULT STATUS BANNER */
+
+function updateVaultUI() {
+
+    elements.vaultStatus.classList.toggle("hidden", !vaultLocked);
+
+    elements.vaultStatusText.textContent =
+        lockReason || "Vault is locked. Your accounts are hidden.";
+
+    elements.vaultLockBtn.disabled = vaultLocked || !vaultPassword;
 
 }
 
@@ -1042,15 +1137,7 @@ function generatePassword() {
 
         elements.copyBtn.textContent = "▣ Copy";
 
-        // Optional: save generated password to account list / vault.
-
-        if (elements.saveToList.checked || elements.saveToVault.checked) {
-
-            saveGeneratedAccount();
-
-        }
-
-    } catch (error) {
+        } catch (error) {
 
         console.error("Generation error:", error);
 
@@ -1062,6 +1149,12 @@ function generatePassword() {
 /* SAVE GENERATED ACCOUNT (checkbox-driven) */
 
 async function saveGeneratedAccount() {
+
+    if (!currentPassword) {
+
+        return;
+
+    }
 
     const generatedPassword = currentPassword;
 
@@ -1602,6 +1695,8 @@ function renderAccounts() {
 
     elements.accountList.replaceChildren();
 
+    updateVaultUI();
+
     elements.accountTotal.textContent =
         `${accounts.length} account${accounts.length === 1 ? "" : "s"}`;
 
@@ -1621,7 +1716,7 @@ function renderAccounts() {
         empty.className = "empty-accounts";
 
         empty.textContent = vaultLocked
-            ? "Vault is locked. Save an account to unlock and view saved accounts."
+            ? 'Vault is locked. Press "Unlock vault" above to view your accounts.'
             : "No accounts saved yet. Add your first account above.";
 
         elements.accountList.appendChild(empty);
@@ -1723,6 +1818,8 @@ function editAccount(id) {
     elements.accountName.value = account.name;
 
     elements.accountUsername.value = account.username;
+
+    elements.accountPassword.value = account.password || "";
 
     elements.accountSubmit.textContent = "Save changes";
 
@@ -1912,67 +2009,75 @@ function exportAsTxt(data) {
     );
 }
 
-/* EXPORT AS PDF (native browser print) */
+/* EXPORT AS PDF (native browser print + @media print stylesheet) */
 
 function exportAsPdf(data) {
+
+    const previous = document.getElementById("print-export");
+
+    if (previous) {
+
+        previous.remove();
+
+    }
 
     const printContainer = document.createElement("div");
 
     printContainer.id = "print-export";
-    printContainer.style.position = "fixed";
-    printContainer.style.top = "0";
-    printContainer.style.left = "0";
-    printContainer.style.width = "100%";
-    printContainer.style.height = "100%";
-    printContainer.style.background = "#fff";
-    printContainer.style.color = "#000";
-    printContainer.style.zIndex = "9999";
-    printContainer.style.padding = "20px";
-    printContainer.style.boxSizing = "border-box";
 
-    const content = document.createElement("div");
+    const toolbar = document.createElement("div");
 
-    content.style.fontFamily = "sans-serif";
-    content.style.lineHeight = "1.5";
+    toolbar.className = "print-toolbar";
+
+    const printBtn = document.createElement("button");
+
+    printBtn.type = "button";
+
+    printBtn.textContent = "Print / Save as PDF";
+
+    const closeBtn = document.createElement("button");
+
+    closeBtn.type = "button";
+
+    closeBtn.textContent = "Close";
+
+    toolbar.append(printBtn, closeBtn);
+
+    printContainer.appendChild(toolbar);
 
     const title = document.createElement("h1");
 
     title.textContent = "VaultKey - Account Export";
-    title.style.marginBottom = "12px";
-    content.appendChild(title);
 
-    const meta = [
+    printContainer.appendChild(title);
+
+    [
         `Application: ${data.application}`,
         `Version: ${data.version}`,
         `Exported: ${data.exportedAt}`,
         `Notice: ${data.notice}`
-    ];
-
-    meta.forEach(text => {
+    ].forEach(text => {
 
         const line = document.createElement("p");
 
         line.textContent = text;
-        line.style.margin = "4px 0";
-        content.appendChild(line);
+
+        printContainer.appendChild(line);
+
     });
 
-    const separator = document.createElement("hr");
-
-    separator.style.margin = "16px 0";
-    content.appendChild(separator);
+    printContainer.appendChild(document.createElement("hr"));
 
     data.accounts.forEach((account, index) => {
 
         const block = document.createElement("div");
 
-        block.style.marginBottom = "14px";
-        block.style.borderBottom = "1px solid #ccc";
-        block.style.paddingBottom = "8px";
+        block.className = "print-account";
 
         const head = document.createElement("strong");
 
         head.textContent = `Account ${index + 1}:`;
+
         block.appendChild(head);
 
         [
@@ -1984,51 +2089,38 @@ function exportAsPdf(data) {
             const line = document.createElement("p");
 
             line.textContent = text;
-            line.style.margin = "4px 0";
+
             block.appendChild(line);
+
         });
 
-        content.appendChild(block);
-    });
+        printContainer.appendChild(block);
 
-    printContainer.appendChild(content);
+    });
 
     document.body.appendChild(printContainer);
 
-    const beforePrint = () => {
+    document.body.classList.add("printing");
 
-        document.body.style.overflow = "hidden";
+    // Cleanup runs when printing really finishes (afterprint) or via Close.
+    const cleanup = () => {
 
-        document.querySelectorAll("body > *").forEach(el => {
+        window.removeEventListener("afterprint", cleanup);
 
-            if (el !== printContainer) {
+        document.body.classList.remove("printing");
 
-                el.style.display = "none";
-            }
-        });
+        printContainer.remove();
+
     };
 
-    const afterPrint = () => {
+    window.addEventListener("afterprint", cleanup);
 
-        document.body.removeChild(printContainer);
+    closeBtn.addEventListener("click", cleanup);
 
-        document.body.style.overflow = "";
-
-        document.querySelectorAll("body > *").forEach(el => {
-
-            el.style.display = "";
-        });
-    };
-
-    window.addEventListener("beforeprint", beforePrint);
-
-    window.addEventListener("afterprint", afterPrint);
+    printBtn.addEventListener("click", () => window.print());
 
     window.print();
 
-    window.removeEventListener("beforeprint", beforePrint);
-
-    window.removeEventListener("afterprint", afterPrint);
 }
 
 /* DOWNLOAD BLOB HELPER */
@@ -2063,7 +2155,7 @@ async function clearAccounts() {
 
     if (!(await appConfirm(
         "Clear all accounts",
-        "Delete ALL saved account names and usernames? This cannot be undone."
+        "Delete ALL saved accounts, including usernames and saved passwords? This cannot be undone."
     ))) {
         return;
     }
@@ -2086,21 +2178,46 @@ async function clearAccounts() {
     renderAccounts();
 }
 
-async function lockVault() {
+function lockVaultNow(reason) {
 
-    if (!vaultLocked && vaultPassword) {
+    if (autoLockTimer) {
 
-        vaultPassword = null;
+        clearTimeout(autoLockTimer);
 
-        vaultLocked = true;
-
-        accounts = [];
-
-        renderAccounts();
-
-        await appAlert("Vault locked", "Accounts are hidden until you unlock the vault again.");
+        autoLockTimer = null;
 
     }
+
+    vaultPassword = null;
+
+    vaultLocked = true;
+
+    accounts = [];
+
+    lockReason = reason;
+
+    // Clear anything sensitive still sitting in the UI.
+    resetAccountForm();
+
+    if (elements.accountSearch) {
+
+        elements.accountSearch.value = "";
+
+    }
+
+    renderAccounts();
+
+}
+
+async function lockVault() {
+
+    if (vaultLocked || !vaultPassword) {
+
+        return;
+
+    }
+
+    lockVaultNow("Vault locked. Your accounts are hidden until you unlock it.");
 
 }
 
@@ -2120,13 +2237,9 @@ function resetVaultAutoLock() {
 
     autoLockTimer = setTimeout(() => {
 
-        vaultPassword = null;
+        autoLockTimer = null;
 
-        vaultLocked = true;
-
-        accounts = [];
-
-        renderAccounts();
+        lockVaultNow("Vault locked automatically after 10 minutes of inactivity.");
 
     }, VAULT_AUTO_LOCK_MS);
 
@@ -2430,6 +2543,21 @@ async function initializeVaultKey() {
     elements.restoreVaultInput.addEventListener(
         "change",
         event => restoreVaultFromFile(event.target.files[0])
+    );
+
+    elements.unlockVaultBtn.addEventListener(
+        "click",
+        () => { unlockVault(); }
+    );
+
+    elements.resetVault.addEventListener(
+        "click",
+        resetVault
+    );
+
+    elements.saveGeneratedBtn.addEventListener(
+        "click",
+        saveGeneratedAccount
     );
 
     ["pointerdown", "keydown"].forEach(eventName => {

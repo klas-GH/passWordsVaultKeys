@@ -1,6 +1,6 @@
 {
   "name": "vaultkey",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "description": "Client-side password generator and account organizer PWA",
   "scripts": {
     "test": "vitest run",

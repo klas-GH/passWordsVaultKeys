@@ -142,6 +142,14 @@
             ↻ Generate password
         </button>
 
+        <button
+            type="button"
+            class="save-generated-btn"
+            id="saveGeneratedBtn"
+        >
+            💾 Save to encrypted vault
+        </button>
+
         <div class="generator-options">
 
             <label class="checkbox-label">
@@ -151,18 +159,7 @@
                     id="saveToList"
                 >
 
-                <span>Save to account list</span>
-
-            </label>
-
-            <label class="checkbox-label">
-
-                <input
-                    type="checkbox"
-                    id="saveToVault"
-                >
-
-                <span>Save to encrypted vault</span>
+                <span>Store the password with the account (shown in exports)</span>
 
             </label>
 
@@ -197,6 +194,16 @@
 
             </div>
 
+
+            <div class="vault-banner hidden" id="vaultStatus" role="status">
+
+                <span id="vaultStatusText">Vault is locked. Your accounts are hidden.</span>
+
+                <button type="button" id="unlockVaultBtn" class="vault-action-btn">
+                    Unlock vault
+                </button>
+
+            </div>
 
             <!-- ACCOUNT FORM -->
 
@@ -304,6 +311,10 @@
 
                 <button type="button" id="restoreVault">
                     Restore vault
+                </button>
+
+                <button type="button" id="resetVault" class="danger-link">
+                    Reset vault
                 </button>
 
                 <input
@@ -704,11 +715,11 @@
 
                 <ul>
 
-                    <li>When generating, check <b>Save to account list</b> to add the password to your account list and show it in exports.</li>
+                    <li>Click <b>Save to encrypted vault</b> under the generated password to store it as an account. You will be asked for a name and username.</li>
 
-                    <li>Check <b>Save to encrypted vault</b> to store the account in the AES-256 encrypted vault (IndexedDB).</li>
+                    <li>Tick <b>Store the password with the account</b> first if you want the password itself saved and shown in exports.</li>
 
-                    <li>The export shows the password only when "Save to account list" is checked; vault-only entries keep the password blank.</li>
+                    <li>Entries saved without the password keep it blank in exports.</li>
 
                 </ul>
 
@@ -831,7 +842,7 @@
     <footer class="app-footer">
 
         <span class="version-label">
-            VaultKey v1.8.1
+            VaultKey v1.8.2
         </span>
 
         <span class="privacy-label">

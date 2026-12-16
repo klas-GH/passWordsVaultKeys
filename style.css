@@ -1339,3 +1339,131 @@ input:focus-visible {
         padding-top: 5px;
     }
 }
+
+
+/* =========================================
+   VAULTKEY v1.8.2 — additions
+========================================= */
+
+.save-generated-btn {
+    width: 100%;
+    margin-top: 10px;
+    padding: 11px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.save-generated-btn:hover {
+    background: #334155;
+}
+
+.vault-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border: 1px solid #854d0e;
+    border-radius: 10px;
+    background: #422006;
+    color: #fde68a;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.vault-banner .vault-action-btn {
+    flex-shrink: 0;
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+}
+
+.vault-action-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.account-actions button.danger-link {
+    color: #fca5a5;
+}
+
+/* PDF export overlay */
+
+#print-export {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    overflow: auto;
+    padding: 20px;
+    background: #fff;
+    color: #000;
+    font-family: sans-serif;
+    line-height: 1.5;
+}
+
+#print-export .print-toolbar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+#print-export .print-toolbar button {
+    padding: 8px 14px;
+    border: 1px solid #888;
+    border-radius: 8px;
+    background: #f1f5f9;
+    color: #000;
+    cursor: pointer;
+}
+
+#print-export h1 {
+    margin-bottom: 12px;
+}
+
+#print-export p {
+    margin: 4px 0;
+}
+
+#print-export hr {
+    margin: 16px 0;
+}
+
+#print-export .print-account {
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #ccc;
+    break-inside: avoid;
+}
+
+@media print {
+
+    body.printing > *:not(#print-export) {
+        display: none !important;
+    }
+
+    body.printing {
+        display: block;
+        height: auto;
+        min-height: 0;
+        padding: 0;
+        overflow: visible;
+        background: #fff;
+    }
+
+    #print-export {
+        position: static;
+        overflow: visible;
+        padding: 0;
+    }
+
+    #print-export .print-toolbar {
+        display: none;
+    }
+}
