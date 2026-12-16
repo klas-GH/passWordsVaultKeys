@@ -2,11 +2,11 @@
 "use strict";
 
 /* =========================================
-   VAULTKEY v1.8.2
+   VAULTKEY v1.9.0
    PART 1 — CONFIGURATION AND SECURITY
 ========================================= */
 
-const APP_VERSION = "1.8.2";
+const APP_VERSION = "1.9.0";
 const MIN_LENGTH = 12;
 const MAX_LENGTH = 32;
 const MIN_CATEGORY = 2;
@@ -50,6 +50,14 @@ let clipboardClearTimer = null;
 let clipboardClearGeneration = 0;
 
 let lockReason = "";
+
+let passphraseMode = false;
+let currentEntropyBits = 0;
+let persistRequested = false;
+
+const MIN_WORDS = 4;
+const MAX_WORDS = 10;
+const MIN_VAULT_PASSWORD_LENGTH = 12;
 let failedUnlockAttempts = 0;
 let unlockLockoutUntil = 0;
 
@@ -107,6 +115,21 @@ const elements = {
 
     saveToList: $("saveToList"),
     saveGeneratedBtn: $("saveGeneratedBtn"),
+
+    modeChars: $("modeChars"),
+    modePassphrase: $("modePassphrase"),
+    charSettings: $("charSettings"),
+    passphraseSettings: $("passphraseSettings"),
+    wordCount: $("wordCount"),
+    wordCountValue: $("wordCountValue"),
+    wordSeparator: $("wordSeparator"),
+    wordCapitalize: $("wordCapitalize"),
+    wordNumber: $("wordNumber"),
+
+    accountUrl: $("accountUrl"),
+    accountNotes: $("accountNotes"),
+    changeVaultPassword: $("changeVaultPassword"),
+    storageStatus: $("storageStatus"),
 
     vaultStatus: $("vaultStatus"),
     vaultStatusText: $("vaultStatusText"),
@@ -495,6 +518,14 @@ function normalizeAccounts(decrypted) {
 
                 ? account.password.slice(0, 200)
 
+                : "",
+
+            url: typeof account.url === "string"
+                ? account.url.slice(0, 300)
+                : "",
+
+            notes: typeof account.notes === "string"
+                ? account.notes.slice(0, 1000)
                 : ""
 
         }));
@@ -859,6 +890,225 @@ async function clearVault() {
 
 }
 
+/* PERSISTENT STORAGE */
+
+async function updateStorageStatus() {
+
+    if (!elements.storageStatus) {
+
+        return;
+
+    }
+
+    if (!navigator.storage || typeof navigator.storage.persisted !== "function") {
+
+        elements.storageStatus.textContent =
+            "Storage protection: not supported by this browser. Keep a vault backup.";
+
+        return;
+
+    }
+
+    try {
+
+        const persisted = await navigator.storage.persisted();
+
+        elements.storageStatus.textContent = persisted
+            ? "Storage protection: persistent. The browser will not clear the vault automatically."
+            : "Storage protection: not guaranteed. The browser may clear data when space is low. Keep a vault backup.";
+
+    } catch (error) {
+
+        console.info("Storage status unavailable:", error);
+
+    }
+
+}
+
+async function requestPersistentStorage() {
+
+    if (persistRequested) {
+
+        return;
+
+    }
+
+    persistRequested = true;
+
+    try {
+
+        if (
+            navigator.storage &&
+            typeof navigator.storage.persist === "function" &&
+            !(await navigator.storage.persisted())
+        ) {
+
+            await navigator.storage.persist();
+
+        }
+
+    } catch (error) {
+
+        console.info("Persistent storage request failed:", error);
+
+    }
+
+    await updateStorageStatus();
+
+}
+
+/* CHANGE VAULT PASSWORD (re-encrypts the vault) */
+
+async function changeVaultPassword() {
+
+    if (vaultLocked && !(await unlockVault())) {
+
+        return;
+
+    }
+
+    let stored;
+
+    try {
+
+        stored = await idbGet(BLOB_KEY);
+
+    } catch (error) {
+
+        console.error("Change password error:", error);
+
+        await appAlert("Storage error", "Unable to read the vault.");
+
+        return;
+
+    }
+
+    if (!stored || !vaultPassword) {
+
+        await appAlert("No vault yet", "Save an account first to create the vault, then you can change its password.");
+
+        return;
+
+    }
+
+    const current = await appPrompt(
+        "Change vault password",
+        "Enter your current vault password:",
+        "",
+        "password"
+    );
+
+    if (!current) {
+
+        return;
+
+    }
+
+    let decrypted;
+
+    try {
+
+        decrypted = normalizeAccounts(await decryptAccounts(stored, current));
+
+    } catch {
+
+        await appAlert("Wrong password", "The current vault password is incorrect. Nothing was changed.");
+
+        return;
+
+    }
+
+    let newPassword = null;
+
+    while (!newPassword) {
+
+        const candidate = await appPrompt(
+            "New vault password",
+            `Enter a new vault password (${MIN_VAULT_PASSWORD_LENGTH} characters minimum):`,
+            "",
+            "password"
+        );
+
+        if (!candidate) {
+
+            return;
+
+        }
+
+        if (candidate.length < MIN_VAULT_PASSWORD_LENGTH) {
+
+            await appAlert("Password too short", `Use at least ${MIN_VAULT_PASSWORD_LENGTH} characters.`);
+
+            continue;
+
+        }
+
+        if (candidate === current) {
+
+            await appAlert("Same password", "The new password must be different from the current one.");
+
+            continue;
+
+        }
+
+        const confirmation = await appPrompt(
+            "Confirm new vault password",
+            "Enter the new vault password again:",
+            "",
+            "password"
+        );
+
+        if (confirmation === null || confirmation === "") {
+
+            return;
+
+        }
+
+        if (confirmation !== candidate) {
+
+            await appAlert("Password mismatch", "The two passwords did not match.");
+
+            continue;
+
+        }
+
+        newPassword = candidate;
+
+    }
+
+    try {
+
+        const encrypted = await encryptAccounts(decrypted, newPassword);
+
+        await idbPut(BLOB_KEY, encrypted);
+
+        accounts = decrypted;
+
+        vaultPassword = newPassword;
+
+        vaultLocked = false;
+
+        lockReason = "";
+
+        resetVaultAutoLock();
+
+        renderAccounts();
+
+        await appAlert(
+            "Vault password changed",
+            "The vault was re-encrypted with the new password. Older backup files still need the OLD password, so create a fresh backup now."
+        );
+
+    } catch (error) {
+
+        console.error("Change password error:", error);
+
+        await appAlert("Change failed", "Unable to re-encrypt the vault. The old password still works.");
+
+    }
+
+}
+
 /* RESET VAULT (explicit, typed confirmation) */
 
 async function resetVault() {
@@ -1032,6 +1282,8 @@ async function saveAccounts() {
 
         await idbPut(BLOB_KEY, encrypted);
 
+        requestPersistentStorage();
+
         resetVaultAutoLock();
 
         return true;
@@ -1069,6 +1321,15 @@ async function unlockVaultBeforeAccountChange() {
 /* PASSWORD GENERATION */
 
 function generatePassword() {
+
+    if (passphraseMode) {
+
+        generatePassphrase();
+
+        return;
+
+    }
+
 
     if (
         !window.crypto ||
@@ -1146,6 +1407,130 @@ function generatePassword() {
     }
 }
 
+/* PASSPHRASE MODE */
+
+function getWordlist() {
+
+    const list = window.VAULTKEY_WORDLIST;
+
+    return Array.isArray(list) && list.length >= 1024 ? list : null;
+
+}
+
+function generatePassphrase() {
+
+    if (!window.crypto || !crypto.getRandomValues) {
+
+        appAlert("Secure context required", "Secure generation requires HTTPS or localhost.");
+
+        return;
+
+    }
+
+    const list = getWordlist();
+
+    if (!list) {
+
+        appAlert("Wordlist missing", "The passphrase wordlist (wordlist.js) could not be loaded.");
+
+        return;
+
+    }
+
+    try {
+
+        const count = Math.min(
+            MAX_WORDS,
+            Math.max(MIN_WORDS, Number(elements.wordCount.value) || 6)
+        );
+
+        const separator = elements.wordSeparator.value;
+
+        const words = [];
+
+        for (let i = 0; i < count; i++) {
+
+            let word = list[secureRandomInt(list.length)];
+
+            if (elements.wordCapitalize.checked) {
+
+                word = word.charAt(0).toUpperCase() + word.slice(1);
+
+            }
+
+            words.push(word);
+
+        }
+
+        let phrase = words.join(separator);
+
+        let bits = count * Math.log2(list.length);
+
+        if (elements.wordNumber.checked) {
+
+            phrase += separator + secureRandomInt(100);
+
+            bits += Math.log2(100);
+
+        }
+
+        currentPassword = phrase;
+
+        currentEntropyBits = bits;
+
+        elements.password.textContent = passwordVisible
+            ? currentPassword
+            : "•".repeat(currentPassword.length);
+
+        updateStrengthRating();
+
+        elements.copyBtn.textContent = "▣ Copy";
+
+    } catch (error) {
+
+        console.error("Passphrase error:", error);
+
+        appAlert("Generation error", "Passphrase generation failed.");
+
+    }
+
+}
+
+function setGeneratorMode(mode) {
+
+    passphraseMode = mode === "passphrase";
+
+    elements.modeChars.classList.toggle("active", !passphraseMode);
+
+    elements.modePassphrase.classList.toggle("active", passphraseMode);
+
+    elements.modeChars.setAttribute("aria-pressed", String(!passphraseMode));
+
+    elements.modePassphrase.setAttribute("aria-pressed", String(passphraseMode));
+
+    elements.charSettings.classList.toggle("hidden", passphraseMode);
+
+    elements.passphraseSettings.classList.toggle("hidden", !passphraseMode);
+
+    generatePassword();
+
+}
+
+function updateWordCount() {
+
+    const count = Math.min(
+        MAX_WORDS,
+        Math.max(MIN_WORDS, Number(elements.wordCount.value) || 6)
+    );
+
+    elements.wordCount.value = count;
+
+    elements.wordCountValue.textContent = count;
+
+    generatePassword();
+
+}
+
 /* SAVE GENERATED ACCOUNT (checkbox-driven) */
 
 async function saveGeneratedAccount() {
@@ -1192,7 +1577,11 @@ async function saveGeneratedAccount() {
 
         // Password is listed/exported only when "Save to account list" is checked.
 
-        password: savePasswordToList ? generatedPassword : ""
+        password: savePasswordToList ? generatedPassword : "",
+
+        url: "",
+
+        notes: ""
 
     };
 
@@ -1366,9 +1755,11 @@ function updateStrengthRating() {
 
     }
 
-    const poolSize = getPoolSize();
+    
 
-    const entropyBits = currentPassword.length * Math.log2(poolSize);
+    const entropyBits = passphraseMode
+        ? currentEntropyBits
+        : currentPassword.length * Math.log2(getPoolSize());
 
     let rating;
 
@@ -1575,6 +1966,32 @@ async function copyPassword() {
    PART 3 — ACCOUNT ORGANIZER
 ========================================= */
 
+/* SAFE URL (http/https only) */
+
+function safeUrl(value) {
+
+    if (!value) {
+
+        return "";
+
+    }
+
+    try {
+
+        const parsed = new URL(value);
+
+        return (parsed.protocol === "https:" || parsed.protocol === "http:")
+            ? parsed.href
+            : "";
+
+    } catch {
+
+        return "";
+
+    }
+
+}
+
 /* CREATE ACCOUNT ID */
 
 function createAccountId() {
@@ -1619,6 +2036,24 @@ async function handleAccountSubmit(event) {
 
     const password = elements.accountPassword.value.trim();
 
+    const notes = elements.accountNotes.value.trim();
+
+    let url = elements.accountUrl.value.trim();
+
+    if (url && !/^[a-z][a-z0-9+.-]*:/i.test(url)) {
+
+        url = "https://" + url;
+
+    }
+
+    if (url && !safeUrl(url)) {
+
+        await appAlert("Invalid URL", "Only http:// and https:// website addresses are allowed.");
+
+        return;
+
+    }
+
     if (!name) {
         await appAlert("Missing name", "Please enter an app or service name.");
         return;
@@ -1627,7 +2062,9 @@ async function handleAccountSubmit(event) {
     if (
         name.length > 60 ||
         username.length > 120 ||
-        password.length > 200
+        password.length > 200 ||
+        url.length > 300 ||
+        notes.length > 1000
     ) {
         await appAlert("Length error", "Please check the maximum field lengths.");
         return;
@@ -1659,6 +2096,10 @@ async function handleAccountSubmit(event) {
 
         account.password = password;
 
+        account.url = url;
+
+        account.notes = notes;
+
     } else {
 
         accounts.push({
@@ -1669,7 +2110,11 @@ async function handleAccountSubmit(event) {
 
             username,
 
-            password
+            password,
+
+            url,
+
+            notes
 
         });
     }
@@ -1706,7 +2151,8 @@ function renderAccounts() {
 
     const visibleAccounts = accounts.filter(account =>
         account.name.toLowerCase().includes(search) ||
-        account.username.toLowerCase().includes(search)
+        account.username.toLowerCase().includes(search) ||
+        (account.url || "").toLowerCase().includes(search)
     );
 
     if (accounts.length === 0) {
@@ -1758,6 +2204,33 @@ function renderAccounts() {
             account.username || "No username saved";
 
         info.append(name, username);
+
+        const href = safeUrl(account.url);
+
+        if (href) {
+
+            const link = document.createElement("a");
+
+            link.className = "saved-account-link";
+            link.href = href;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = new URL(href).hostname;
+
+            info.append(link);
+
+        }
+
+        if (account.notes) {
+
+            const noteLine = document.createElement("small");
+
+            noteLine.className = "saved-account-notes";
+            noteLine.textContent = account.notes;
+
+            info.append(noteLine);
+
+        }
 
         const buttons = document.createElement("div");
 
@@ -1820,6 +2293,10 @@ function editAccount(id) {
     elements.accountUsername.value = account.username;
 
     elements.accountPassword.value = account.password || "";
+
+    elements.accountUrl.value = account.url || "";
+
+    elements.accountNotes.value = account.notes || "";
 
     elements.accountSubmit.textContent = "Save changes";
 
@@ -1968,7 +2445,11 @@ function exportAccounts() {
 
             username: account.username,
 
-            password: account.password || ""
+            password: account.password || "",
+
+            url: account.url || "",
+
+            notes: account.notes || ""
 
         }))
 
@@ -1999,6 +2480,8 @@ function exportAsTxt(data) {
         lines.push(`Account ${index + 1}:`);
         lines.push(`  Name: ${account.name}`);
         lines.push(`  Username: ${account.username}`);
+        lines.push(`  URL: ${account.url || "-"}`);
+        lines.push(`  Notes: ${(account.notes || "-").replace(/\s*\n\s*/g, " / ")}`);
         lines.push(`  Password: ${account.password || "(not saved)"}`);
         lines.push("");
     });
@@ -2083,6 +2566,8 @@ function exportAsPdf(data) {
         [
             `Name: ${account.name}`,
             `Username: ${account.username}`,
+            `URL: ${account.url || "-"}`,
+            `Notes: ${(account.notes || "-").replace(/\s*\n\s*/g, " / ")}`,
             `Password: ${account.password || "(not saved)"}`
         ].forEach(text => {
 
@@ -2544,6 +3029,22 @@ async function initializeVaultKey() {
         "change",
         event => restoreVaultFromFile(event.target.files[0])
     );
+
+    elements.modeChars.addEventListener("click", () => setGeneratorMode("chars"));
+
+    elements.modePassphrase.addEventListener("click", () => setGeneratorMode("passphrase"));
+
+    elements.wordCount.addEventListener("input", updateWordCount);
+
+    [elements.wordSeparator, elements.wordCapitalize, elements.wordNumber].forEach(control => {
+
+        control.addEventListener("change", generatePassword);
+
+    });
+
+    elements.changeVaultPassword.addEventListener("click", changeVaultPassword);
+
+    updateStorageStatus();
 
     elements.unlockVaultBtn.addEventListener(
         "click",

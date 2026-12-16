@@ -1,6 +1,6 @@
 # VaultKey — Secure Password Generator & Encrypted Vault
 
-**v1.8.2** · Client-side only · No server · No tracking
+**v1.9.0** · Client-side only · No server · No tracking
 
 VaultKey is a fully client-side password generator and account organizer. It runs entirely in your browser — nothing is ever transmitted, stored on a server, or visible to anyone but you.
 
@@ -18,8 +18,14 @@ VaultKey is a fully client-side password generator and account organizer. It run
 - One-click copy (secure context: HTTPS or localhost).
 - Copied passwords are cleared from the clipboard after 30 seconds when clipboard read permission is available; newer clipboard contents are never intentionally overwritten.
 
+### Passphrase mode
+- Switch **Generator → Passphrase** to build passphrases from the bundled EFF large wordlist (7,776 words, ~12.9 bits per word), 4–10 words.
+- Options (Settings tab): separator, capitalize each word, append a number (0–99).
+- The wordlist is © EFF, licensed CC BY 3.0 US (see header of `wordlist.js`).
+
 ### Account Organizer
-- Save account names, usernames/emails, and passwords.
+- Save account names, usernames/emails, passwords, an optional website URL (http/https only) and notes.
+- **Change vault password** re-encrypts the vault with a new password (older backups keep the old password).
 - Edit and delete saved accounts.
 - Search accounts by name or username.
 - Copy a saved account password from the account list.
@@ -73,7 +79,7 @@ Click **Save to encrypted vault** under the generated password to store it as an
 |-----------|------------|
 | RNG | Web Crypto API `crypto.getRandomValues` |
 | Encryption | AES-256-GCM + PBKDF2-SHA256 (600,000 iterations) |
-| Storage | IndexedDB (`VaultKeyDB`) |
+| Storage | IndexedDB (`VaultKeyDB`), persistent storage requested after the first save |
 | Strength | Entropy bits = `length × log2(pool size)` |
 | PWA | Service worker + Web App Manifest |
 | Tests | Vitest + jsdom |
@@ -112,6 +118,7 @@ Current coverage: category totals, password generation/masking/visibility, entro
 
 | Version | Changes |
 |---------|---------|
+| **1.9.0** | Passphrase mode (EFF large wordlist, 4–10 words, separator/capitalize/number options); URL and notes fields on accounts (URL searchable, http/https links only); Change vault password (re-encrypts the vault); persistent-storage request with status line; TXT/PDF exports include URL and notes |
 | **1.8.2** | PDF export uses a print stylesheet and cleans up after printing; generator no longer prompts to save on every regeneration (explicit Save button); editing an account keeps its password; visible locked-vault banner with Unlock button; locking clears forms; cancelling unlock no longer offers vault deletion (separate Reset vault with typed DELETE confirmation); 30-second lockout after 3 failed attempts; dialogs resolve correctly on Escape |
 | **1.8.1** | Best-effort clipboard clearing after 30 seconds without overwriting newer clipboard contents; update app and service-worker cache version; correct PBKDF2 iteration count in feature documentation |
 | **1.8.0** | 600k PBKDF2 key derivation with legacy-vault compatibility; confirmed 12-character vault passwords; 10-minute inactivity auto-lock; manual lock; account search and password copy; encrypted vault backup/restore; network-first PWA updates |

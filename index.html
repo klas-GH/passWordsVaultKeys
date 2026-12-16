@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="style.css">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/svg+xml" href="icon-192.svg">
+    <script src="wordlist.js" defer></script>
     <script src="app.js" defer></script>
 </head>
 
@@ -87,6 +88,14 @@
     ====================================== -->
 
     <section class="tab-panel active" id="generatorPanel" role="tabpanel">
+
+        <div class="mode-switch" role="group" aria-label="Generator mode">
+
+            <button type="button" id="modeChars" class="mode-btn active" aria-pressed="true">Characters</button>
+
+            <button type="button" id="modePassphrase" class="mode-btn" aria-pressed="false">Passphrase</button>
+
+        </div>
 
         <section class="password-section">
 
@@ -237,6 +246,22 @@
                     autocomplete="off"
                 >
 
+                <input
+                    type="text"
+                    id="accountUrl"
+                    inputmode="url"
+                    placeholder="Website URL (optional)"
+                    maxlength="300"
+                    autocomplete="off"
+                >
+
+                <textarea
+                    id="accountNotes"
+                    placeholder="Notes (optional)"
+                    maxlength="1000"
+                    rows="2"
+                ></textarea>
+
                 <button
                     type="submit"
                     class="add-account-btn"
@@ -313,6 +338,10 @@
                     Restore vault
                 </button>
 
+                <button type="button" id="changeVaultPassword">
+                    Change vault password
+                </button>
+
                 <button type="button" id="resetVault" class="danger-link">
                     Reset vault
                 </button>
@@ -332,6 +361,8 @@
                 in your browser. Nothing is transmitted.
             </p>
 
+            <p class="storage-note" id="storageStatus"></p>
+
         </section>
 
     </section>
@@ -347,6 +378,8 @@
         role="tabpanel"
         hidden
     >
+
+        <div id="charSettings">
 
         <!-- PASSWORD LENGTH -->
 
@@ -575,6 +608,70 @@
         </section>
 
 
+        </div>
+
+        <!-- PASSPHRASE SETTINGS -->
+
+        <div id="passphraseSettings" class="hidden">
+
+            <section class="settings-section">
+
+                <div class="section-heading">
+
+                    <h2>Number of words</h2>
+
+                    <span class="length-value" id="wordCountValue">6</span>
+
+                </div>
+
+                <input type="range" id="wordCount" min="4" max="10" value="6" aria-label="Number of words">
+
+                <div class="range-labels">
+                    <span>4 words</span>
+                    <span>10 words</span>
+                </div>
+
+            </section>
+
+            <section class="categories-section">
+
+                <div class="section-heading">
+                    <h2>Passphrase options</h2>
+                </div>
+
+                <div class="passphrase-options">
+
+                    <label class="option-row">
+                        <span>Separator</span>
+                        <select id="wordSeparator">
+                            <option value="-">Hyphen ( - )</option>
+                            <option value=" ">Space</option>
+                            <option value=".">Dot ( . )</option>
+                            <option value="_">Underscore ( _ )</option>
+                            <option value="">None</option>
+                        </select>
+                    </label>
+
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="wordCapitalize" checked>
+                        <span>Capitalize each word</span>
+                    </label>
+
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="wordNumber">
+                        <span>Append a number (0–99)</span>
+                    </label>
+
+                </div>
+
+                <p class="requirements-info">
+                    Words are picked at random from the EFF large list (7,776 words, about 12.9 bits per word).
+                </p>
+
+            </section>
+
+        </div>
+
         <!-- PASSWORD RATING -->
 
         <section class="strength-section">
@@ -650,6 +747,8 @@
 
                 <ul>
                     <li>Choose a password length between 12 and 32.</li>
+
+                    <li>Switch to <b>Passphrase</b> mode for memorable multi-word passphrases (4 to 10 words).</li>
                     <li>Generate or regenerate passwords.</li>
                     <li>Copied passwords are cleared after 30 seconds when clipboard permissions allow.</li>
                     <li>Passwords are never saved in account storage.</li>
@@ -690,7 +789,7 @@
 
                     <li>Add applications, services and passwords.</li>
 
-                    <li>Optionally save usernames or email addresses.</li>
+                    <li>Optionally save usernames or email addresses, a website URL and notes.</li>
 
                     <li>Edit and delete account labels.</li>
 
@@ -699,6 +798,8 @@
                     <li>Lock the vault manually or after 10 minutes of inactivity.</li>
 
                     <li>Back up or restore the encrypted vault.</li>
+
+                    <li>Change the vault password (the vault is re-encrypted; make a new backup afterwards).</li>
 
                     <li>Export your account list as TXT or PDF.</li>
 
@@ -842,7 +943,7 @@
     <footer class="app-footer">
 
         <span class="version-label">
-            VaultKey v1.8.2
+            VaultKey v1.9.0
         </span>
 
         <span class="privacy-label">
