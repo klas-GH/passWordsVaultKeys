@@ -12,15 +12,31 @@
 
 :root {
     --bg: #080d18;
+    --bg-glow: #172554;
     --panel: #111827;
     --surface: #1e293b;
+    --deep: #080d18;
+    --hover: #334155;
     --border: #334155;
     --text: #f1f5f9;
+    --soft: #cbd5e1;
     --muted: #94a3b8;
+    --faint: #64748b;
     --accent: #6366f1;
     --cyan: #22d3ee;
     --success: #34d399;
     --danger: #f87171;
+    --danger-text: #fca5a5;
+    --warn-bg: #422006;
+    --warn-border: #854d0e;
+    --warn-text: #fde68a;
+    --shadow: #0008;
+    --shadow-strong: #000b;
+    --rate-weak: #f87171;
+    --rate-fair: #fbbf24;
+    --rate-good: #34d399;
+    --rate-strong: #22d3ee;
+    --rate-excellent: #a855f7;
 }
 
 html {
@@ -33,7 +49,7 @@ body {
     width: 100%;
     min-height: 100vh;
     min-height: 100dvh;
-    background: radial-gradient(ellipse at top, #172554 0%, var(--bg) 65%);
+    background: radial-gradient(ellipse at top, var(--bg-glow) 0%, var(--bg) 65%);
     color: var(--text);
     font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     display: flex;
@@ -68,7 +84,7 @@ input:focus-visible {
     border: 1px solid var(--border);
     border-radius: 20px;
     padding: 22px;
-    box-shadow: 0 25px 70px #0008;
+    box-shadow: 0 25px 70px var(--shadow);
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -127,7 +143,7 @@ input:focus-visible {
 }
 
 .guide-btn:hover {
-    background: #334155;
+    background: var(--hover);
     transform: scale(1.05);
 }
 
@@ -139,7 +155,7 @@ input:focus-visible {
     gap: 6px;
     padding: 5px;
     margin-bottom: 16px;
-    background: #080d18;
+    background: var(--deep);
     border: 1px solid var(--border);
     border-radius: 12px;
 }
@@ -191,7 +207,7 @@ input:focus-visible {
 /* PASSWORD DISPLAY */
 
 .password-section {
-    background: #080d18;
+    background: var(--deep);
     border: 1px solid var(--border);
     border-radius: 13px;
     padding: 16px;
@@ -250,7 +266,7 @@ input:focus-visible {
 
 .copy-btn:hover,
 .refresh-btn:hover {
-    background: #334155;
+    background: var(--hover);
 }
 
 .refresh-btn {
@@ -270,7 +286,7 @@ input:focus-visible {
 }
 
 .toggle-visibility-btn:hover {
-    background: #334155;
+    background: var(--hover);
 }
 
 .toggle-visibility-btn[aria-pressed="true"] {
@@ -437,7 +453,7 @@ input:focus-visible {
     align-items: center;
     justify-content: center;
     border-radius: 8px;
-    background: #334155;
+    background: var(--hover);
     color: var(--cyan);
     font-size: 16px;
     font-weight: 800;
@@ -474,7 +490,7 @@ input:focus-visible {
     height: 29px;
     border: 1px solid var(--border);
     border-radius: 7px;
-    background: #080d18;
+    background: var(--deep);
     color: var(--text);
     font-size: 18px;
     cursor: pointer;
@@ -528,7 +544,7 @@ input:focus-visible {
 
 .strength-bar {
     height: 5px;
-    background: #080d18;
+    background: var(--deep);
     border-radius: 10px;
     overflow: hidden;
 }
@@ -559,7 +575,7 @@ input:focus-visible {
     padding: 11px;
     border: 1px solid var(--border);
     border-radius: 9px;
-    background: #080d18;
+    background: var(--deep);
     color: var(--text);
     font-size: 12px;
     outline: none;
@@ -570,7 +586,7 @@ input:focus-visible {
 }
 
 .account-form input::placeholder {
-    color: #64748b;
+    color: var(--faint);
 }
 
 .add-account-btn,
@@ -589,8 +605,8 @@ input:focus-visible {
 }
 
 .cancel-edit-btn {
-    background: #334155;
-    color: white;
+    background: var(--hover);
+    color: var(--text);
 }
 
 .account-list {
@@ -612,7 +628,7 @@ input:focus-visible {
     padding: 9px 10px;
     border: 1px solid var(--border);
     border-radius: 8px;
-    background: #080d18;
+    background: var(--deep);
     color: var(--text);
     font-size: 12px;
 }
@@ -620,7 +636,7 @@ input:focus-visible {
 .vault-action-btn {
     border: 1px solid var(--border);
     border-radius: 8px;
-    background: #334155;
+    background: var(--hover);
     color: var(--text);
     padding: 8px 10px;
     cursor: pointer;
@@ -664,8 +680,8 @@ input:focus-visible {
 
 .account-buttons button {
     border: 1px solid var(--border);
-    background: #334155;
-    color: white;
+    background: var(--hover);
+    color: var(--text);
     padding: 7px 9px;
     border-radius: 7px;
     cursor: pointer;
@@ -673,7 +689,7 @@ input:focus-visible {
 }
 
 .account-buttons .delete-account {
-    color: #fca5a5;
+    color: var(--danger-text);
 }
 
 .account-actions {
@@ -705,7 +721,7 @@ input:focus-visible {
 }
 
 .storage-note {
-    color: #64748b;
+    color: var(--faint);
     font-size: 10px;
     margin-top: 10px;
     text-align: center;
@@ -732,7 +748,7 @@ input:focus-visible {
     padding: 11px;
     border: 1px solid var(--border);
     border-radius: 9px;
-    background: #080d18;
+    background: var(--deep);
     color: var(--text);
     font-size: 12px;
     outline: none;
@@ -751,13 +767,13 @@ input:focus-visible {
     gap: 8px;
     margin-top: auto;
     padding-top: 15px;
-    color: #64748b;
+    color: var(--faint);
     font-size: 10px;
 }
 
 .version-label {
     flex-shrink: 0;
-    color: #94a3b8;
+    color: var(--muted);
 }
 
 .privacy-label {
@@ -775,7 +791,7 @@ input:focus-visible {
     border-radius: 18px;
     background: var(--panel);
     color: var(--text);
-    box-shadow: 0 25px 100px #000b;
+    box-shadow: 0 25px 100px var(--shadow-strong);
     overflow: hidden;
 }
 
@@ -811,7 +827,7 @@ input:focus-visible {
     border: none;
     border-radius: 8px;
     background: var(--surface);
-    color: white;
+    color: var(--text);
     font-size: 23px;
     cursor: pointer;
 }
@@ -843,7 +859,7 @@ input:focus-visible {
 .guide-content li {
     font-size: 12px;
     line-height: 1.7;
-    color: #cbd5e1;
+    color: var(--soft);
 }
 
 .guide-content ul {
@@ -1190,7 +1206,7 @@ input:focus-visible {
     border-radius: 16px;
     background: var(--panel);
     color: var(--text);
-    box-shadow: 0 25px 100px #000b;
+    box-shadow: 0 25px 100px var(--shadow-strong);
     overflow: hidden;
 }
 
@@ -1232,7 +1248,7 @@ input:focus-visible {
 
 .app-dialog-close:hover {
     color: var(--text);
-    background: #1e293b;
+    background: var(--surface);
 }
 
 .app-dialog-body {
@@ -1251,7 +1267,7 @@ input:focus-visible {
     padding: 10px;
     border: 1px solid var(--border);
     border-radius: 9px;
-    background: #080d18;
+    background: var(--deep);
     color: var(--text);
     font-size: 13px;
     outline: none;
@@ -1275,14 +1291,14 @@ input:focus-visible {
     padding: 8px 16px;
     border-radius: 8px;
     border: none;
-    background: #1e293b;
+    background: var(--surface);
     color: var(--text);
     font-size: 13px;
     cursor: pointer;
 }
 
 .app-dialog-footer button:hover {
-    background: #334155;
+    background: var(--hover);
 }
 
 .app-dialog-footer button.primary {
@@ -1360,7 +1376,7 @@ input:focus-visible {
 }
 
 .save-generated-btn:hover {
-    background: #334155;
+    background: var(--hover);
 }
 
 .vault-banner {
@@ -1370,10 +1386,10 @@ input:focus-visible {
     gap: 10px;
     margin-bottom: 12px;
     padding: 10px 12px;
-    border: 1px solid #854d0e;
+    border: 1px solid var(--warn-border);
     border-radius: 10px;
-    background: #422006;
-    color: #fde68a;
+    background: var(--warn-bg);
+    color: var(--warn-text);
     font-size: 12px;
     line-height: 1.4;
 }
@@ -1391,7 +1407,7 @@ input:focus-visible {
 }
 
 .account-actions button.danger-link {
-    color: #fca5a5;
+    color: var(--danger-text);
 }
 
 /* PDF export overlay */
@@ -1486,7 +1502,7 @@ input:focus-visible {
     gap: 6px;
     padding: 4px;
     margin-bottom: 12px;
-    background: #080d18;
+    background: var(--deep);
     border: 1px solid var(--border);
     border-radius: 10px;
 }
@@ -1535,7 +1551,7 @@ input:focus-visible {
     padding: 7px 9px;
     border: 1px solid var(--border);
     border-radius: 8px;
-    background: #080d18;
+    background: var(--deep);
     color: var(--text);
     font: inherit;
     font-size: 12px;
@@ -1548,7 +1564,7 @@ input:focus-visible {
     padding: 11px;
     border: 1px solid var(--border);
     border-radius: 9px;
-    background: #080d18;
+    background: var(--deep);
     color: var(--text);
     font: inherit;
     font-size: 12px;
@@ -1561,7 +1577,7 @@ input:focus-visible {
 }
 
 .account-form textarea::placeholder {
-    color: #64748b;
+    color: var(--faint);
 }
 
 .saved-account-link {
@@ -1582,4 +1598,43 @@ input:focus-visible {
     -webkit-box-orient: vertical;
     overflow: hidden;
     white-space: pre-wrap;
+}
+
+
+/* =========================================
+   VAULTKEY v2.0.0 — light theme
+========================================= */
+
+:root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #e2e8f0;
+    --bg-glow: #c7d2fe;
+    --panel: #ffffff;
+    --surface: #f1f5f9;
+    --deep: #f8fafc;
+    --hover: #e2e8f0;
+    --border: #cbd5e1;
+    --text: #0f172a;
+    --soft: #334155;
+    --muted: #475569;
+    --faint: #64748b;
+    --accent: #4f46e5;
+    --cyan: #0e7490;
+    --success: #047857;
+    --danger: #b91c1c;
+    --danger-text: #b91c1c;
+    --warn-bg: #fef3c7;
+    --warn-border: #f59e0b;
+    --warn-text: #78350f;
+    --shadow: #0f172a33;
+    --shadow-strong: #0f172a55;
+    --rate-weak: #dc2626;
+    --rate-fair: #b45309;
+    --rate-good: #047857;
+    --rate-strong: #0e7490;
+    --rate-excellent: #7e22ce;
+}
+
+.appearance-section {
+    margin-top: 18px;
 }

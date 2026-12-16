@@ -1,0 +1,140 @@
+# VaultKey — Secure Password Generator & Encrypted Vault
+
+**v1.9.0** · Client-side only · No server · No tracking
+
+VaultKey is a fully client-side password generator and account organizer. It runs entirely in your browser — nothing is ever transmitted, stored on a server, or visible to anyone but you.
+
+---
+
+## ⚡ Features
+
+### Password Generator
+- Cryptographically secure random generation via the Web Crypto API (`crypto.getRandomValues`).
+- Rejection sampling — no `Math.random()`, no modulo bias.
+- Fisher-Yates secure shuffle.
+- Configurable length (12–32) and per-category minimums (lowercase, uppercase, digits, symbols).
+- **Entropy-based strength rating** (bits, tiered from WEAK → EXCELLENT).
+- Show/hide password toggle.
+- One-click copy (secure context: HTTPS or localhost).
+- Copied passwords are cleared from the clipboard after 30 seconds when clipboard read permission is available; newer clipboard contents are never intentionally overwritten.
+
+### Passphrase mode
+- Switch **Generator → Passphrase** to build passphrases from the bundled EFF large wordlist (7,776 words, ~12.9 bits per word), 4–10 words.
+- Options (Settings tab): separator, capitalize each word, append a number (0–99).
+- The wordlist is © EFF, licensed CC BY 3.0 US (see header of `wordlist.js`).
+
+### Account Organizer
+- Save account names, usernames/emails, passwords, an optional website URL (http/https only) and notes.
+- **Change vault password** re-encrypts the vault with a new password (older backups keep the old password).
+- Edit and delete saved accounts.
+- Search accounts by name or username.
+- Copy a saved account password from the account list.
+- Manually lock the vault and automatically lock it after 10 minutes of inactivity; a banner with an **Unlock vault** button shows when locked.
+- **Reset vault** deletes a vault whose password is lost (typed `DELETE` confirmation).
+- Download an encrypted vault backup and restore it from a VaultKey JSON backup.
+- Export the account list as TXT or PDF.
+- Clear all saved accounts.
+
+### Encrypted Vault (AES-256)
+- Accounts are encrypted at rest with **AES-256-GCM** (key derived via PBKDF2-SHA256, 600,000 iterations).
+- Vault data is stored in **IndexedDB** (`VaultKeyDB`).
+- A vault password protects all stored accounts, usernames, and passwords. Password entry is masked; the first save creates a confirmed vault password, while later saves unlock the existing vault. Vaults affected by the earlier first-save bug are recovered and re-encrypted during unlock. Vaults automatically lock after 10 minutes without interaction.
+- Direct/automatic encryption — no option buttons; the vault password is prompted when needed.
+
+### Saving a generated password (Generator page)
+Click **Save to encrypted vault** under the generated password to store it as an account (you are asked for a name and username). Regenerating or changing settings never triggers a save.
+- **Store the password with the account** (checkbox) — when ticked, the password itself is saved and shown in TXT/PDF exports. When unticked, only the name and username are saved.
+
+**Export rule:** the exported list shows the password only for entries saved with the password stored. Other entries show `(not saved)`.
+
+---
+
+## 🔒 Privacy & Security
+
+- Passwords are generated **locally** in your browser.
+- Nothing is transmitted over the network.
+- Account names, usernames, and passwords are **encrypted at rest** in IndexedDB.
+- No password history is maintained.
+- No user accounts, no registration, no telemetry.
+
+**Important:** Because all data is client-side, clearing your browser data (or IndexedDB) will permanently delete your saved accounts. There is no server-side recovery. Keep a backup of your exported TXT/PDF if you need one.
+
+---
+
+## 🚀 Quick Start
+
+1. Open `index.html` in a modern browser (use `http://localhost` or HTTPS for clipboard access).
+2. **Generate** a password: set length and character requirements, then click Generate.
+3. **(Optional)** Click **Save to encrypted vault** under the password — you'll be prompted to name the account. The first save also asks you to create a vault password; later saves ask you to unlock the existing vault.
+4. **Copy** the password with the Copy button.
+5. **Save accounts** manually via the Accounts panel (name, username/email, optional password).
+6. **Export** your list as TXT or PDF from the Accounts panel.
+7. Open the **Quick Guide** (`?` button, top right) for an in-app walkthrough.
+
+---
+
+## 🛠️ Technical Details
+
+| Component | Technology |
+|-----------|------------|
+| RNG | Web Crypto API `crypto.getRandomValues` |
+| Encryption | AES-256-GCM + PBKDF2-SHA256 (600,000 iterations) |
+| Storage | IndexedDB (`VaultKeyDB`), persistent storage requested after the first save |
+| Strength | Entropy bits = `length × log2(pool size)` |
+| PWA | Service worker + Web App Manifest |
+| Tests | Vitest + jsdom |
+
+### Entropy Rating Tiers
+| Bits | Rating |
+|------|--------|
+| < 40 | WEAK |
+| 40–59 | FAIR |
+| 60–79 | GOOD |
+| 80–119 | STRONG |
+| ≥ 120 | EXCELLENT |
+
+---
+
+## 🧪 Testing
+
+VaultKey includes a Vitest + jsdom regression suite.
+
+```bash
+# Install dependencies (one-time)
+npm install
+
+# Run the test suite
+npm test
+
+# Run in watch mode
+npm run test:watch
+```
+
+Current coverage: category totals, password generation/masking/visibility, entropy strength rating, clipboard auto-clear and replacement safety, vault encrypt/decrypt round-trip (including wrong-password rejection), first-time vault password setup, legacy vault recovery, locked-vault save preservation, masked vault password entry, and application version consistency.
+
+---
+
+## 📄 Version History
+
+| Version | Changes |
+|---------|---------|
+| **1.9.0** | Passphrase mode (EFF large wordlist, 4–10 words, separator/capitalize/number options); URL and notes fields on accounts (URL searchable, http/https links only); Change vault password (re-encrypts the vault); persistent-storage request with status line; TXT/PDF exports include URL and notes |
+| **1.8.2** | PDF export uses a print stylesheet and cleans up after printing; generator no longer prompts to save on every regeneration (explicit Save button); editing an account keeps its password; visible locked-vault banner with Unlock button; locking clears forms; cancelling unlock no longer offers vault deletion (separate Reset vault with typed DELETE confirmation); 30-second lockout after 3 failed attempts; dialogs resolve correctly on Escape |
+| **1.8.1** | Best-effort clipboard clearing after 30 seconds without overwriting newer clipboard contents; update app and service-worker cache version; correct PBKDF2 iteration count in feature documentation |
+| **1.8.0** | 600k PBKDF2 key derivation with legacy-vault compatibility; confirmed 12-character vault passwords; 10-minute inactivity auto-lock; manual lock; account search and password copy; encrypted vault backup/restore; network-first PWA updates |
+| **1.7.5** | Recover and re-encrypt vaults affected by the first-save password bug |
+| **1.7.4** | Fixed first-time vault password setup and adding accounts to locked vaults; masked vault password entry; expanded regression tests |
+| **1.7.3** | Vault no longer forced at app start — unlock only when saving; 3-strike retry with Delete/Keep buttons; correct-password unlock errors handled gracefully |
+| **1.7.2** | Graceful vault unlock on startup: 3-strike password retry; on failure/cancel offers keep-or-reset choice (no OperationError surfaced); favicon link added |
+| **1.7.1** | Fixed CSP frame-ancestors meta warning; graceful vault unlock on startup (clears inaccessible/corrupt vault instead of erroring); added favicon link |
+| **1.7** | Direct AES-256 vault (IndexedDB, no option buttons); generator save-to-list/vault checkboxes; export shows password only for list-saved entries; custom modal dialogs replace browser alert/confirm/prompt; updated quick guide |
+| 1.6 | Direct AES-256 vault encryption; IndexedDB storage; generator save checkboxes; removed manual vault UI buttons |
+| 1.5 | Content-Security-Policy; show/hide password toggle; entropy-based strength rating; AES-256 vault encryption; service worker; regression tests |
+| 1.4 | PWA install banner via manifest; browser native install |
+| 1.3 | PWA install banner with delayed prompt |
+
+---
+
+## 📄 License
+
+VaultKey is provided as-is for personal use. Generate and store secrets at your own risk — client-side encryption protects data at rest, but you are responsible for your vault password and browser data backups.

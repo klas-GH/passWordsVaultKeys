@@ -16,6 +16,13 @@
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/svg+xml" href="icon-192.svg">
     <script src="wordlist.js" defer></script>
+    <script src="core.js" defer></script>
+    <script src="dialogs.js" defer></script>
+    <script src="vault.js" defer></script>
+    <script src="generator.js" defer></script>
+    <script src="accounts.js" defer></script>
+    <script src="csv.js" defer></script>
+    <script src="theme.js" defer></script>
     <script src="app.js" defer></script>
 </head>
 
@@ -314,6 +321,7 @@
                 <select id="exportFormat">
                     <option value="txt">TXT</option>
                     <option value="pdf">PDF</option>
+                    <option value="csv">CSV</option>
                 </select>
 
                 <button
@@ -337,6 +345,17 @@
                 <button type="button" id="restoreVault">
                     Restore vault
                 </button>
+
+                <button type="button" id="importCsv">
+                    Import CSV
+                </button>
+
+                <input
+                    type="file"
+                    id="importCsvInput"
+                    accept=".csv,text/csv"
+                    hidden
+                >
 
                 <button type="button" id="changeVaultPassword">
                     Change vault password
@@ -672,6 +691,27 @@
 
         </div>
 
+        <section class="settings-section appearance-section">
+
+            <div class="section-heading">
+                <h2>Appearance</h2>
+            </div>
+
+            <div class="passphrase-options">
+
+                <label class="option-row">
+                    <span>Theme</span>
+                    <select id="themeSelect">
+                        <option value="auto">Match system</option>
+                        <option value="dark">Dark</option>
+                        <option value="light">Light</option>
+                    </select>
+                </label>
+
+            </div>
+
+        </section>
+
         <!-- PASSWORD RATING -->
 
         <section class="strength-section">
@@ -801,7 +841,9 @@
 
                     <li>Change the vault password (the vault is re-encrypted; make a new backup afterwards).</li>
 
-                    <li>Export your account list as TXT or PDF.</li>
+                    <li>Import accounts from a CSV file (Chrome, Bitwarden, 1Password, LastPass or generic).</li>
+
+                    <li>Export your account list as TXT, PDF or CSV. Exports are plain text, so you get a warning first.</li>
 
                     <li>Clear all saved account information.</li>
 
@@ -842,6 +884,8 @@
                     <li>A vault password protects your stored data.</li>
 
                     <li>No password history is maintained.</li>
+
+                    <li>Theme: Settings → Appearance (match system, dark or light).</li>
 
                 </ul>
 
@@ -943,7 +987,7 @@
     <footer class="app-footer">
 
         <span class="version-label">
-            VaultKey v1.9.0
+            VaultKey v2.0.0
         </span>
 
         <span class="privacy-label">

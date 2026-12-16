@@ -1,6 +1,6 @@
 # VaultKey — Secure Password Generator & Encrypted Vault
 
-**v1.9.0** · Client-side only · No server · No tracking
+**v2.0.0** · Client-side only · No server · No tracking
 
 VaultKey is a fully client-side password generator and account organizer. It runs entirely in your browser — nothing is ever transmitted, stored on a server, or visible to anyone but you.
 
@@ -17,6 +17,14 @@ VaultKey is a fully client-side password generator and account organizer. It run
 - Show/hide password toggle.
 - One-click copy (secure context: HTTPS or localhost).
 - Copied passwords are cleared from the clipboard after 30 seconds when clipboard read permission is available; newer clipboard contents are never intentionally overwritten.
+
+### Import / export
+- **Import CSV**: reads Chrome, Bitwarden, 1Password, LastPass or generic headers (name/title, url/login_uri, username, password, notes). Duplicates (same name + username + URL) are skipped, rows with a username/password over the length limit are skipped rather than truncated, and you confirm the count before anything is saved. Limits: 2 MB, 5,000 rows.
+- **Export** as TXT, PDF or CSV. All three are plain text, so a confirmation appears first. For an encrypted copy use **Backup vault**.
+- CSV export prefixes name/URL/username/notes cells that start with `= + - @` with an apostrophe so spreadsheets do not run them as formulas; import removes that apostrophe again. Passwords are written exactly as stored.
+
+### Appearance
+Settings → Appearance: match system, dark or light. Only this choice is kept in `localStorage`.
 
 ### Passphrase mode
 - Switch **Generator → Passphrase** to build passphrases from the bundled EFF large wordlist (7,776 words, ~12.9 bits per word), 4–10 words.
@@ -73,6 +81,12 @@ Click **Save to encrypted vault** under the generated password to store it as an
 
 ---
 
+## 🗂️ Project layout
+
+Scripts are plain (non-module) files that share one global scope and load in this order from `index.html`: `wordlist.js`, `core.js` (config, state, DOM lookup), `dialogs.js`, `vault.js` (encryption, IndexedDB, lock/unlock), `generator.js`, `accounts.js` (accounts, exports, backup), `csv.js`, `theme.js`, `app.js` (start-up). `service-worker.js` caches the same list.
+
+---
+
 ## 🛠️ Technical Details
 
 | Component | Technology |
@@ -118,6 +132,7 @@ Current coverage: category totals, password generation/masking/visibility, entro
 
 | Version | Changes |
 |---------|---------|
+| **2.0.0** | Source split into separate script files (`core`, `dialogs`, `vault`, `generator`, `accounts`, `csv`, `theme`, `app`); CSV import (Chrome, Bitwarden, 1Password, LastPass, generic) with duplicate detection and preview; CSV export; warning before plain-text exports; light/dark/system theme; strength colours follow the theme; test setup loads every script listed in `index.html` |
 | **1.9.0** | Passphrase mode (EFF large wordlist, 4–10 words, separator/capitalize/number options); URL and notes fields on accounts (URL searchable, http/https links only); Change vault password (re-encrypts the vault); persistent-storage request with status line; TXT/PDF exports include URL and notes |
 | **1.8.2** | PDF export uses a print stylesheet and cleans up after printing; generator no longer prompts to save on every regeneration (explicit Save button); editing an account keeps its password; visible locked-vault banner with Unlock button; locking clears forms; cancelling unlock no longer offers vault deletion (separate Reset vault with typed DELETE confirmation); 30-second lockout after 3 failed attempts; dialogs resolve correctly on Escape |
 | **1.8.1** | Best-effort clipboard clearing after 30 seconds without overwriting newer clipboard contents; update app and service-worker cache version; correct PBKDF2 iteration count in feature documentation |

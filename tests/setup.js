@@ -3,7 +3,8 @@ import fs from "fs";
 import path from "path";
 
 const html = fs.readFileSync(path.resolve(__dirname, "..", "index.html"), "utf8");
-const appSource = fs.readFileSync(path.resolve(__dirname, "..", "app.js"), "utf8");
+// Every <script src="..."> from index.html, in document order (wordlist.js, app.js, ...).
+const scriptSources = [...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map(match => match[1]);
 
 const dom = new JSDOM(html, {
 
@@ -13,13 +14,17 @@ const dom = new JSDOM(html, {
 
 });
 
-// Inject app.js into the jsdom window so its functions are defined.
+// Inject each script into the jsdom window, in order, so its functions are defined.
 
-const script = dom.window.document.createElement("script");
+for (const src of scriptSources) {
 
-script.textContent = appSource;
+    const script = dom.window.document.createElement("script");
 
-dom.window.document.body.appendChild(script);
+    script.textContent = fs.readFileSync(path.resolve(__dirname, "..", src), "utf8");
+
+    dom.window.document.body.appendChild(script);
+
+}
 
 // Expose the jsdom window as the vitest global window/document.
 
