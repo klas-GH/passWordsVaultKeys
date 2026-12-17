@@ -72,7 +72,7 @@ async function checkClipboardClearBehavior(clipboardText, assertion) {
 
 }
 
-describe("VaultKey v2.0.2 regression", () => {
+describe("VaultKey v2.0.3 regression", () => {
 
     beforeEach(() => {
 
@@ -92,7 +92,7 @@ describe("VaultKey v2.0.2 regression", () => {
 
             expect(
                 win().document.querySelector(".version-label").textContent.trim()
-            ).toBe("VaultKey v2.0.2");
+            ).toBe("VaultKey v2.0.3");
 
         });
 
@@ -1170,6 +1170,7 @@ describe("v1.8.2+ behaviour", () => {
 ========================================================= */
 
 import fs from "fs";
+import vm from "vm";
 import path from "path";
 
 const ROOT = path.resolve(__dirname, "..");
@@ -1750,6 +1751,330 @@ describe("v2.0.1 compact layout", () => {
         expect(meta.querySelector("a.saved-account-link").textContent).toBe("layout.example.com");
 
         win().lockVaultNow("");
+
+    });
+
+});
+
+
+/* =========================================================
+   v2.0.3 tests: service worker, IndexedDB commit, backup validation
+========================================================= */
+
+describe("v2.0.3 service worker", () => {
+
+    const code = fs.readFileSync(path.join(ROOT, "service-worker.js"), "utf8");
+
+    // Runs the worker in a sandbox with fake caches/fetch.
+    function loadWorker(scope, { fetchImpl, cached } = {}) {
+
+        const handlers = {};
+
+        const store = { added: [], puts: [], matches: [] };
+
+        const cache = {
+            addAll: async requests => { store.added.push(...requests); },
+            put: async (request, response) => { store.puts.push(request.url); }
+        };
+
+        const sandbox = {
+            self: {
+                registration: { scope },
+                addEventListener: (type, fn) => { handlers[type] = fn; },
+                skipWaiting: async () => {},
+                clients: { claim: async () => {} }
+            },
+            caches: {
+                open: async () => cache,
+                keys: async () => ["vaultkey-v0.0.1", "vaultkey-v2.0.3"],
+                delete: vi.fn(async () => true),
+                match: vi.fn(async request => { store.matches.push(request.url || request); return cached; })
+            },
+            fetch: fetchImpl || (async () => new Response("ok", { status: 200 })),
+            // Like a browser, resolve relative URLs against the worker's scope.
+            Request: class extends Request {
+                constructor(input, init) { super(new URL(input, scope).href, init); }
+            },
+            Response, URL, Promise
+        };
+
+        vm.runInNewContext(code, sandbox);
+
+        return { handlers, store, sandbox };
+
+    }
+
+    const fetchEvent = (url, extra = {}) => {
+
+        const event = { request: { method: "GET", url, mode: "no-cors", ...extra }, responded: null };
+
+        event.respondWith = promise => { event.responded = promise; };
+
+        return event;
+
+    };
+
+    it("caches every script listed in index.html, resolved inside the sub-folder scope", async () => {
+
+        const { handlers, store } = loadWorker("https://user.github.io/repo/");
+
+        let installed;
+
+        handlers.install({ waitUntil: p => { installed = p; } });
+
+        await installed;
+
+        const urls = store.added.map(request => request.url);
+
+        const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+
+        [...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].forEach(match => {
+
+            expect(urls).toContain("https://user.github.io/repo/" + match[1]);
+
+        });
+
+        expect(urls).toContain("https://user.github.io/repo/");
+
+        store.added.forEach(request => expect(request.cache).toBe("reload"));
+
+    });
+
+    it("serves shell files network-first at the root AND in a sub-folder", async () => {
+
+        for (const scope of ["https://example.com/", "https://user.github.io/repo/"]) {
+
+            const fetchImpl = vi.fn(async () => new Response("fresh", { status: 200 }));
+
+            const { handlers } = loadWorker(scope, { fetchImpl });
+
+            const event = fetchEvent(scope + "theme.js?v=1");
+
+            handlers.fetch(event);
+
+            expect(event.responded).not.toBeNull();
+
+            const response = await event.responded;
+
+            expect(await response.text()).toBe("fresh");
+
+            expect(fetchImpl).toHaveBeenCalledTimes(1);
+
+            expect(fetchImpl.mock.calls[0][1]).toMatchObject({ cache: "no-cache" });
+
+        }
+
+    });
+
+    it("falls back to the cached copy when offline, and to index.html for navigations", async () => {
+
+        const offline = async () => { throw new TypeError("offline"); };
+
+        let { handlers } = loadWorker("https://user.github.io/repo/", { fetchImpl: offline, cached: new Response("cached-file") });
+
+        let event = fetchEvent("https://user.github.io/repo/vault.js");
+
+        handlers.fetch(event);
+
+        expect(await (await event.responded).text()).toBe("cached-file");
+
+        ({ handlers } = loadWorker("https://user.github.io/repo/", { fetchImpl: offline, cached: undefined }));
+
+        event = fetchEvent("https://user.github.io/repo/", { mode: "navigate" });
+
+        handlers.fetch(event);
+
+        const response = await event.responded;
+
+        expect(response.type).toBe("error");
+
+    });
+
+    it("leaves other origins, other paths and non-GET requests to the browser", () => {
+
+        const { handlers } = loadWorker("https://user.github.io/repo/");
+
+        ["https://evil.example/theme.js", "https://user.github.io/other/theme.js", "https://user.github.io/repo/unknown.js"]
+            .forEach(url => {
+
+                const event = fetchEvent(url);
+
+                handlers.fetch(event);
+
+                expect(event.responded).toBeNull();
+
+            });
+
+        const post = fetchEvent("https://user.github.io/repo/index.html", { method: "POST" });
+
+        handlers.fetch(post);
+
+        expect(post.responded).toBeNull();
+
+    });
+
+    it("deletes caches from older versions on activate", async () => {
+
+        const { handlers, sandbox } = loadWorker("https://example.com/");
+
+        let activated;
+
+        handlers.activate({ waitUntil: p => { activated = p; } });
+
+        await activated;
+
+        expect(sandbox.caches.delete).toHaveBeenCalledWith("vaultkey-v0.0.1");
+
+        expect(sandbox.caches.delete).not.toHaveBeenCalledWith("vaultkey-v2.0.3");
+
+    });
+
+});
+
+describe("v2.0.3 IndexedDB writes", () => {
+
+    let originalOpenDb;
+
+    beforeEach(() => { originalOpenDb = win().openDb; });
+
+    afterEach(() => { win().openDb = originalOpenDb; });
+
+    function fakeDb() {
+
+        const db = { closed: 0, close() { this.closed++; }, tx: null };
+
+        db.transaction = () => {
+
+            db.tx = { objectStore: () => ({ put: vi.fn(), delete: vi.fn() }) };
+
+            return db.tx;
+
+        };
+
+        win().openDb = async () => db;
+
+        return db;
+
+    }
+
+    it("resolves only after the transaction commits", async () => {
+
+        const db = fakeDb();
+
+        let settled = false;
+
+        const promise = win().idbWrite(store => store.put("v", "k")).then(() => { settled = true; });
+
+        await new Promise(resolve => setTimeout(resolve, 20));
+
+        expect(settled).toBe(false);
+
+        db.tx.oncomplete();
+
+        await promise;
+
+        expect(settled).toBe(true);
+
+        expect(db.closed).toBe(1);
+
+    });
+
+    it("rejects when the transaction aborts (for example, storage quota exceeded)", async () => {
+
+        const db = fakeDb();
+
+        const promise = win().idbWrite(store => store.put("v", "k"));
+
+        await new Promise(resolve => setTimeout(resolve, 5));
+
+        db.tx.error = new Error("QuotaExceededError");
+
+        db.tx.onabort();
+
+        await expect(promise).rejects.toThrow("QuotaExceededError");
+
+    });
+
+});
+
+describe("v2.0.3 backup validation", () => {
+
+    const good = JSON.stringify({ version: 1, iterations: 600000, salt: "a".repeat(32), iv: "b".repeat(24), ciphertext: "cd".repeat(20) });
+
+    it("accepts a real vault blob, including old ones without an iteration count", () => {
+
+        expect(win().isValidVaultBlob(good)).toBe(true);
+
+        const legacy = JSON.parse(good); delete legacy.iterations;
+
+        expect(win().isValidVaultBlob(JSON.stringify(legacy))).toBe(true);
+
+    });
+
+    it("rejects junk, missing fields, non-hex data and absurd iteration counts", () => {
+
+        const bad = [
+            "not json", "null", "{}", '"text"',
+            JSON.stringify({ ...JSON.parse(good), salt: "xyz" }),
+            JSON.stringify({ ...JSON.parse(good), iv: "bb" }),
+            JSON.stringify({ ...JSON.parse(good), ciphertext: "" }),
+            JSON.stringify({ ...JSON.parse(good), iterations: 99999999999 }),
+            JSON.stringify({ ...JSON.parse(good), iterations: "600000" })
+        ];
+
+        bad.forEach(text => expect(win().isValidVaultBlob(text)).toBe(false));
+
+    });
+
+    it("does not touch the existing vault when a malformed backup is restored", async () => {
+
+        const saved = {}; ["appAlert", "appConfirm", "idbGet", "idbPut", "idbDelete"].forEach(n => { saved[n] = win()[n]; });
+
+        const puts = [];
+
+        win().appAlert = async () => true;
+
+        win().appConfirm = async () => true;
+
+        win().idbPut = async (key, value) => { puts.push(value); };
+
+        const file = { text: async () => JSON.stringify({ application: "VaultKey", encryptedVault: "{\"junk\":true}" }) };
+
+        try {
+
+            await win().restoreVaultFromFile(file);
+
+            expect(puts).toHaveLength(0);
+
+            await win().restoreVaultFromFile({ text: async () => JSON.stringify({ application: "VaultKey", encryptedVault: good }) });
+
+            expect(puts).toEqual([good]);
+
+        } finally {
+
+            Object.entries(saved).forEach(([name, fn]) => { win()[name] = fn; });
+
+            win().lockVaultNow("");
+
+        }
+
+    });
+
+    it("refuses Clear all while the vault is locked", async () => {
+
+        const alerts = []; const original = win().appAlert;
+
+        win().appAlert = async (title) => { alerts.push(title); return true; };
+
+        try {
+
+            win().lockVaultNow("");
+
+            await win().clearAccounts();
+
+            expect(alerts).toEqual(["Vault locked"]);
+
+        } finally { win().appAlert = original; }
 
     });
 

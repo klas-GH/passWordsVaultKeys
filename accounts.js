@@ -707,6 +707,14 @@ function downloadBlob(blob, filename) {
 
 async function clearAccounts() {
 
+    if (vaultLocked) {
+
+        await appAlert("Vault locked", "Unlock the vault before clearing accounts.");
+
+        return;
+
+    }
+
     if (accounts.length === 0) {
         return;
     }
@@ -864,7 +872,11 @@ async function restoreVaultFromFile(file) {
 
         }
 
-        JSON.parse(backup.encryptedVault);
+        if (!isValidVaultBlob(backup.encryptedVault)) {
+
+            throw new Error("Invalid VaultKey backup.");
+
+        }
 
         if (!(await appConfirm(
             "Restore backup",

@@ -1,9 +1,12 @@
 // =========================================
-// VAULTKEY v2.0.2 — Service Worker
-// Offline PWA support: caches app shell
+// VAULTKEY v2.0.3 — Service Worker
+// Offline PWA support: caches the app shell.
+// Network-first for app files (so updates are always picked up),
+// cached copy when offline. Works at the site root and in a
+// sub-folder (e.g. https://user.github.io/repo/).
 // =========================================
 
-const CACHE_NAME = "vaultkey-v2.0.2";
+const CACHE_NAME = "vaultkey-v2.0.3";
 
 const APP_SHELL = [
     "./",
@@ -23,7 +26,31 @@ const APP_SHELL = [
     "./icon-512.svg"
 ];
 
-// Install: cache the app shell.
+// Absolute URLs of the shell files, resolved against the worker's scope.
+const SHELL_URLS = new Set(
+    APP_SHELL.map(path => new URL(path, self.registration.scope).href)
+);
+
+function isShellRequest(request) {
+
+    if (request.method !== "GET") {
+
+        return false;
+
+    }
+
+    const url = new URL(request.url);
+
+    url.search = "";
+
+    url.hash = "";
+
+    return SHELL_URLS.has(url.href);
+
+}
+
+// Install: cache a fresh copy of every shell file. "reload" bypasses the
+// browser HTTP cache so a new version never caches old files.
 
 self.addEventListener("install", event => {
 
@@ -31,7 +58,9 @@ self.addEventListener("install", event => {
 
         caches.open(CACHE_NAME)
 
-            .then(cache => cache.addAll(APP_SHELL))
+            .then(cache => cache.addAll(
+                APP_SHELL.map(path => new Request(path, { cache: "reload" }))
+            ))
 
             .then(() => self.skipWaiting())
 
@@ -39,7 +68,7 @@ self.addEventListener("install", event => {
 
 });
 
-// Activate: clean up old caches.
+// Activate: remove caches from older versions.
 
 self.addEventListener("activate", event => {
 
@@ -47,17 +76,10 @@ self.addEventListener("activate", event => {
 
         caches.keys()
 
-            .then(keys => {
-
-                return Promise.all(
-
-                    keys.filter(key => key !== CACHE_NAME)
-
-                        .map(key => caches.delete(key))
-
-                );
-
-            })
+            .then(keys => Promise.all(
+                keys.filter(key => key !== CACHE_NAME)
+                    .map(key => caches.delete(key))
+            ))
 
             .then(() => self.clients.claim())
 
@@ -65,41 +87,12 @@ self.addEventListener("activate", event => {
 
 });
 
-// Fetch: serve from cache, fall back to network.
+// Fetch: app files come from the network (revalidated), falling back to the
+// cache when offline. Everything else is left to the browser.
 
 self.addEventListener("fetch", event => {
 
-    const url = new URL(event.request.url);
-
-    const requestPath = url.pathname === "/"
-        ? "./"
-        : `.${url.pathname}`;
-
-    if (event.request.method === "GET" && APP_SHELL.includes(requestPath)) {
-
-        event.respondWith(
-
-            fetch(event.request)
-
-                .then(response => {
-
-                    if (response.status === 200) {
-
-                        const responseClone = response.clone();
-
-                        caches.open(CACHE_NAME)
-
-                            .then(cache => cache.put(event.request, responseClone));
-
-                    }
-
-                    return response;
-
-                })
-
-                .catch(() => caches.match(event.request))
-
-        );
+    if (!isShellRequest(event.request)) {
 
         return;
 
@@ -107,45 +100,34 @@ self.addEventListener("fetch", event => {
 
     event.respondWith(
 
-        caches.match(event.request)
+        fetch(event.request, { cache: "no-cache" })
 
-            .then(cached => {
+            .then(response => {
 
-                if (cached) {
+                if (response.status === 200) {
 
-                    return cached;
+                    const responseClone = response.clone();
+
+                    caches.open(CACHE_NAME)
+
+                        .then(cache => cache.put(event.request, responseClone));
 
                 }
 
-                return fetch(event.request)
-
-                    .then(response => {
-
-                        // Cache successful GET requests for the app shell.
-
-                        if (
-
-                            event.request.method === "GET" &&
-
-                            response.status === 200 &&
-
-                            APP_SHELL.includes(event.request.url.replace(self.location.origin, ""))
-
-                        ) {
-
-                            const responseClone = response.clone();
-
-                            caches.open(CACHE_NAME)
-
-                                .then(cache => cache.put(event.request, responseClone));
-
-                        }
-
-                        return response;
-
-                    });
+                return response;
 
             })
+
+            .catch(() => caches.match(event.request, { ignoreSearch: true })
+
+                .then(cached => cached || (
+                    event.request.mode === "navigate"
+                        ? caches.match(new URL("./index.html", self.registration.scope).href)
+                        : undefined
+                ))
+
+                .then(cached => cached || Response.error())
+            )
 
     );
 

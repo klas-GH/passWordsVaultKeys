@@ -1,6 +1,6 @@
 # VaultKey — Secure Password Generator & Encrypted Vault
 
-**v2.0.2** · Client-side only · No server · No tracking
+**v2.0.3** · Client-side only · No server · No tracking
 
 VaultKey is a fully client-side password generator and account organizer. It runs entirely in your browser — nothing is ever transmitted, stored on a server, or visible to anyone but you.
 
@@ -40,7 +40,7 @@ Settings → Appearance: dark (default), light or match system. Only this choice
 - Manually lock the vault and automatically lock it after 10 minutes of inactivity; a banner with an **Unlock vault** button shows when locked.
 - **Reset vault** deletes a vault whose password is lost (typed `DELETE` confirmation).
 - Download an encrypted vault backup and restore it from a VaultKey JSON backup.
-- Export the account list as TXT or PDF.
+- Export the account list as TXT, PDF or CSV (plain text, with a warning first).
 - Clear all saved accounts.
 
 ### Encrypted Vault (AES-256)
@@ -65,7 +65,7 @@ Click **Save to encrypted vault** under the generated password to store it as an
 - No password history is maintained.
 - No user accounts, no registration, no telemetry.
 
-**Important:** Because all data is client-side, clearing your browser data (or IndexedDB) will permanently delete your saved accounts. There is no server-side recovery. Keep a backup of your exported TXT/PDF if you need one.
+**Important:** Because all data is client-side, clearing your browser data (or IndexedDB) will permanently delete your saved accounts. There is no server-side recovery. Use **Backup vault** (Accounts → Import, export & vault tools) to keep an encrypted copy. TXT/PDF/CSV exports are plain text.
 
 ---
 
@@ -76,7 +76,7 @@ Click **Save to encrypted vault** under the generated password to store it as an
 3. **(Optional)** Click **Save to encrypted vault** under the password — you'll be prompted to name the account. The first save also asks you to create a vault password; later saves ask you to unlock the existing vault.
 4. **Copy** the password with the Copy button.
 5. **Save accounts** manually via the Accounts panel (name, username/email, optional password).
-6. **Export** your list as TXT or PDF from the Accounts panel.
+6. **Back up** the vault (encrypted) or **export** a plain-text TXT/PDF/CSV from Accounts → Import, export & vault tools.
 7. Open the **Quick Guide** (`?` button, top right) for an in-app walkthrough.
 
 ---
@@ -132,6 +132,7 @@ Current coverage: category totals, password generation/masking/visibility, entro
 
 | Version | Changes |
 |---------|---------|
+| **2.0.3** | Service worker works when hosted in a sub-folder (e.g. GitHub Pages) and always picks up updated files (network-first, installs with `cache: "reload"`); IndexedDB writes are confirmed only after the transaction commits; restoring a backup validates its structure before replacing the vault; Clear all refuses while locked; Quick Guide wording and numbering corrected |
 | **2.0.2** | Dark theme is now the default; "Match system" must be chosen explicitly in Settings → Appearance (saved choices are kept) |
 | **2.0.1** | Accounts and Settings tabs fit the window height (verified from 600 px to 1080 px high and on a 390x844 phone): compact account form, one-line account rows, the account list scrolls inside the tab, import/export/backup tools moved into a collapsible section, 2x2 character counters, compact theme row |
 | **2.0.0** | Source split into separate script files (`core`, `dialogs`, `vault`, `generator`, `accounts`, `csv`, `theme`, `app`); CSV import (Chrome, Bitwarden, 1Password, LastPass, generic) with duplicate detection and preview; CSV export; warning before plain-text exports; light/dark/system theme; strength colours follow the theme; test setup loads every script listed in `index.html` |

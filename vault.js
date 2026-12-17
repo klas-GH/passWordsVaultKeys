@@ -146,6 +146,39 @@ function normalizeAccounts(decrypted) {
         }));
 
 }
+/* Structural check for an encrypted vault blob (used before restoring a backup). */
+
+function isValidVaultBlob(text) {
+
+    try {
+
+        const blob = JSON.parse(text);
+
+        const hex = value =>
+            typeof value === "string" &&
+            value.length > 0 &&
+            value.length % 2 === 0 &&
+            /^[0-9a-f]+$/i.test(value);
+
+        return Boolean(blob) &&
+            hex(blob.salt) && blob.salt.length >= 16 &&
+            hex(blob.iv) && blob.iv.length === 24 &&
+            hex(blob.ciphertext) &&
+            (
+                blob.iterations === undefined ||
+                (Number.isSafeInteger(blob.iterations) &&
+                    blob.iterations >= 1 &&
+                    blob.iterations <= 10000000)
+            );
+
+    } catch {
+
+        return false;
+
+    }
+
+}
+
 /* INDEXEDDB HELPERS */
 
 function openDb() {
@@ -202,7 +235,10 @@ function idbGet(key) {
 
 }
 
-function idbPut(key, value) {
+/* Writes resolve only once the transaction has COMMITTED (not when the
+   request is queued), so a quota or disk error is reported, not hidden. */
+
+function idbWrite(operation) {
 
     return new Promise((resolve, reject) => {
 
@@ -212,15 +248,31 @@ function idbPut(key, value) {
 
                 const tx = db.transaction(IDB_STORE, "readwrite");
 
-                const store = tx.objectStore(IDB_STORE);
+                tx.oncomplete = () => {
 
-                const req = store.put(value, key);
+                    db.close();
 
-                req.onsuccess = () => resolve();
+                    resolve();
 
-                req.onerror = () => reject(req.error);
+                };
 
-                tx.oncomplete = () => db.close();
+                tx.onerror = () => {
+
+                    db.close();
+
+                    reject(tx.error);
+
+                };
+
+                tx.onabort = () => {
+
+                    db.close();
+
+                    reject(tx.error || new Error("IndexedDB transaction aborted."));
+
+                };
+
+                operation(tx.objectStore(IDB_STORE));
 
             })
 
@@ -230,31 +282,15 @@ function idbPut(key, value) {
 
 }
 
+function idbPut(key, value) {
+
+    return idbWrite(store => store.put(value, key));
+
+}
+
 function idbDelete(key) {
 
-    return new Promise((resolve, reject) => {
-
-        openDb()
-
-            .then(db => {
-
-                const tx = db.transaction(IDB_STORE, "readwrite");
-
-                const store = tx.objectStore(IDB_STORE);
-
-                const req = store.delete(key);
-
-                req.onsuccess = () => resolve();
-
-                req.onerror = () => reject(req.error);
-
-                tx.oncomplete = () => db.close();
-
-            })
-
-            .catch(reject);
-
-    });
+    return idbWrite(store => store.delete(key));
 
 }
 
