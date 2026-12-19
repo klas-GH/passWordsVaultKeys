@@ -72,7 +72,7 @@ async function checkClipboardClearBehavior(clipboardText, assertion) {
 
 }
 
-describe("VaultKey v2.0.3 regression", () => {
+describe("VaultKey v2.0.4 regression", () => {
 
     beforeEach(() => {
 
@@ -92,7 +92,7 @@ describe("VaultKey v2.0.3 regression", () => {
 
             expect(
                 win().document.querySelector(".version-label").textContent.trim()
-            ).toBe("VaultKey v2.0.3");
+            ).toBe("VaultKey v2.0.4");
 
         });
 
@@ -1710,6 +1710,23 @@ describe("v2.0.0 theme", () => {
 
 describe("v2.0.1 compact layout", () => {
 
+    // This describe replaces a few window functions; always put the real ones back.
+    let savedFunctions;
+
+    beforeEach(() => {
+
+        savedFunctions = { appPrompt: win().appPrompt, idbGet: win().idbGet, idbPut: win().idbPut };
+
+    });
+
+    afterEach(() => {
+
+        Object.assign(win(), savedFunctions);
+
+        win().lockVaultNow("");
+
+    });
+
     it("keeps the rarely used account tools inside a collapsible section", () => {
 
         const tools = win().document.querySelector("details.vault-tools");
@@ -1786,7 +1803,7 @@ describe("v2.0.3 service worker", () => {
             },
             caches: {
                 open: async () => cache,
-                keys: async () => ["vaultkey-v0.0.1", "vaultkey-v2.0.3"],
+                keys: async () => ["vaultkey-v0.0.1", "vaultkey-v2.0.4"],
                 delete: vi.fn(async () => true),
                 match: vi.fn(async request => { store.matches.push(request.url || request); return cached; })
             },
@@ -1925,7 +1942,7 @@ describe("v2.0.3 service worker", () => {
 
         expect(sandbox.caches.delete).toHaveBeenCalledWith("vaultkey-v0.0.1");
 
-        expect(sandbox.caches.delete).not.toHaveBeenCalledWith("vaultkey-v2.0.3");
+        expect(sandbox.caches.delete).not.toHaveBeenCalledWith("vaultkey-v2.0.4");
 
     });
 
@@ -2075,6 +2092,41 @@ describe("v2.0.3 backup validation", () => {
             expect(alerts).toEqual(["Vault locked"]);
 
         } finally { win().appAlert = original; }
+
+    });
+
+});
+
+
+describe("v2.0.4 phone layout and accessibility", () => {
+
+    it("gives the dialog text box an accessible name from the dialog message", async () => {
+
+        const promise = win().appPrompt("Vault password", "Enter your vault password:", "", "password");
+
+        expect($("appDialogInput").getAttribute("aria-label")).toBe("Enter your vault password:");
+
+        win().document.querySelector("#appDialogFooter button.primary").click();
+
+        await promise;
+
+    });
+
+    it("names every field, including the hidden file inputs", () => {
+
+        const unnamed = [...win().document.querySelectorAll("input, select, textarea")]
+            .filter(field => field.type !== "hidden" && !(field.getAttribute("aria-label") || field.placeholder || (field.labels && field.labels.length)))
+            .map(field => field.id);
+
+        expect(unnamed).toEqual([]);
+
+    });
+
+    it("switches the character counters to one column on phone-width screens", () => {
+
+        const css = fs.readFileSync(path.join(ROOT, "style.css"), "utf8");
+
+        expect(css).toMatch(/@media \(max-width: 520px\)\s*\{\s*\.categories\s*\{\s*grid-template-columns: 1fr;/);
 
     });
 

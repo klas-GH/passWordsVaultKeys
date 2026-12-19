@@ -1,6 +1,6 @@
 # VaultKey — Secure Password Generator & Encrypted Vault
 
-**v2.0.3** · Client-side only · No server · No tracking
+**v2.0.4** · Client-side only · No server · No tracking
 
 VaultKey is a fully client-side password generator and account organizer. It runs entirely in your browser — nothing is ever transmitted, stored on a server, or visible to anyone but you.
 
@@ -128,10 +128,25 @@ Current coverage: category totals, password generation/masking/visibility, entro
 
 ---
 
+## 🔍 Full check-up (real browser)
+
+`npm test` runs fast unit tests. For a complete check of the **whole app flow** in a real browser (real encryption, IndexedDB, service worker, downloads, timers, layout), there is a separate suite:
+
+```bash
+npm run e2e:install   # one time: downloads the browsers (Chromium, Firefox, WebKit)
+npm run e2e           # Chromium, site root (about 30 seconds)
+npm run e2e:full      # all three browsers, at the site root and in a /sub/ folder
+```
+
+It starts its own small local server (nothing to configure) and checks 34 things, including: generator rules, passphrases, saving to the vault, the stored file holding **no readable data**, lock/unlock/lockout/reset, backup and restore (including damaged files), CSV import/export, change password, auto-lock (fake clock), clipboard clearing, themes, layout on desktop and phone sizes, accessibility basics, offline use, and **that the app never contacts any other website**. Options: `--browser=firefox`, `--subpath`, `--headed` (watch it run). The exit code is non-zero when a check fails. Clipboard checks run on Chromium only.
+
+---
+
 ## 📄 Version History
 
 | Version | Changes |
 |---------|---------|
+| **2.0.4** | Settings tab no longer overflows sideways on phones (character counters go to one column below 520 px); dialog text box and the two hidden file inputs have accessible names; new optional real-browser check-up suite (`npm run e2e`) |
 | **2.0.3** | Service worker works when hosted in a sub-folder (e.g. GitHub Pages) and always picks up updated files (network-first, installs with `cache: "reload"`); IndexedDB writes are confirmed only after the transaction commits; restoring a backup validates its structure before replacing the vault; Clear all refuses while locked; Quick Guide wording and numbering corrected |
 | **2.0.2** | Dark theme is now the default; "Match system" must be chosen explicitly in Settings → Appearance (saved choices are kept) |
 | **2.0.1** | Accounts and Settings tabs fit the window height (verified from 600 px to 1080 px high and on a 390x844 phone): compact account form, one-line account rows, the account list scrolls inside the tab, import/export/backup tools moved into a collapsible section, 2x2 character counters, compact theme row |

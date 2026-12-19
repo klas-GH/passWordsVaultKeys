@@ -1,13 +1,17 @@
 {
   "name": "vaultkey",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "description": "Client-side password generator and account organizer PWA",
   "scripts": {
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "e2e": "node e2e/run.js",
+    "e2e:full": "node e2e/run.js --browser=all --subpath",
+    "e2e:install": "playwright install chromium firefox webkit"
   },
   "devDependencies": {
     "jsdom": "^24.0.0",
+    "playwright": "1.63.0",
     "vitest": "^3.0.0"
   }
 }

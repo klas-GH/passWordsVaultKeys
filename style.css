@@ -1766,7 +1766,7 @@ input:focus-visible {
     margin-top: 12px;
 }
 
-@media (max-width: 380px) {
+@media (max-width: 520px) {
 
     .categories {
         grid-template-columns: 1fr;

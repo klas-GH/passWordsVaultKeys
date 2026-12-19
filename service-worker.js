@@ -1,12 +1,12 @@
 // =========================================
-// VAULTKEY v2.0.3 — Service Worker
+// VAULTKEY v2.0.4 — Service Worker
 // Offline PWA support: caches the app shell.
 // Network-first for app files (so updates are always picked up),
 // cached copy when offline. Works at the site root and in a
 // sub-folder (e.g. https://user.github.io/repo/).
 // =========================================
 
-const CACHE_NAME = "vaultkey-v2.0.3";
+const CACHE_NAME = "vaultkey-v2.0.4";
 
 const APP_SHELL = [
     "./",

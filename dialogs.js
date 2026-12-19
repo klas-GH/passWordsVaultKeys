@@ -72,6 +72,9 @@ function appDialog(title, message, type = "alert", defaultValue = "", okLabel = 
 
         elements.appDialogInput.type = inputType;
 
+        // Screen readers announce what the box is for.
+        elements.appDialogInput.setAttribute("aria-label", message || title);
+
         elements.appDialogPrompt.classList.toggle("hidden", !isPrompt);
 
         elements.appDialogFooter.innerHTML = "";
