@@ -181,6 +181,8 @@ function renderAccounts() {
 
     updateVaultUI();
 
+    updateBackupStatus();
+
     elements.accountTotal.textContent =
         `${accounts.length} account${accounts.length === 1 ? "" : "s"}`;
 
@@ -720,8 +722,8 @@ async function clearAccounts() {
     }
 
     if (!(await appConfirm(
-        "Clear all accounts",
-        "Delete ALL saved accounts, including usernames and saved passwords? This cannot be undone."
+        "Delete all accounts",
+        "Delete ALL saved accounts, including usernames and saved passwords? The (empty) vault stays. This cannot be undone."
     ))) {
         return;
     }
@@ -811,6 +813,76 @@ function resetVaultAutoLock() {
 
 }
 
+/* BACKUP REMINDER (only the date of the last backup download is remembered) */
+
+function getLastBackupTime() {
+
+    try {
+
+        const time = Date.parse(localStorage.getItem(BACKUP_KEY) || "");
+
+        return Number.isFinite(time) ? time : null;
+
+    } catch {
+
+        return null;
+
+    }
+
+}
+
+function recordBackup() {
+
+    try {
+
+        localStorage.setItem(BACKUP_KEY, new Date().toISOString());
+
+    } catch {
+
+        // Storage unavailable: the reminder simply keeps showing.
+
+    }
+
+    updateBackupStatus();
+
+}
+
+function updateBackupStatus() {
+
+    if (!elements.backupStatus || !elements.backupBadge) {
+
+        return;
+
+    }
+
+    const last = getLastBackupTime();
+
+    const days = last === null
+        ? null
+        : Math.max(0, Math.floor((Date.now() - last) / 86400000));
+
+    // A locked vault always has data in it, even though the list is hidden.
+    const hasData = accounts.length > 0 || vaultLocked;
+
+    const due = hasData && (days === null || days >= BACKUP_REMINDER_DAYS);
+
+    const age = days === null
+        ? "never"
+        : days === 0
+            ? "today"
+            : days === 1
+                ? "yesterday"
+                : `${days} days ago`;
+
+    elements.backupStatus.textContent =
+        `Last backup: ${age}`;
+
+    elements.backupStatus.classList.toggle("due", due);
+
+    elements.backupBadge.classList.toggle("hidden", !due);
+
+}
+
 async function backupVault() {
 
     try {
@@ -836,6 +908,8 @@ async function backupVault() {
             new Blob([backup], { type: "application/json;charset=utf-8" }),
             `vaultkey-vault-${new Date().toISOString().slice(0, 10)}.vaultkey.json`
         );
+
+        recordBackup();
 
         await appAlert("Backup created", "The encrypted vault backup was downloaded.");
 

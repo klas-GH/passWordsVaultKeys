@@ -135,16 +135,6 @@
                     👁
                 </button>
 
-                <button
-                    type="button"
-                    class="refresh-btn"
-                    id="refreshBtn"
-                    title="Generate new password"
-                    aria-label="Generate new password"
-                >
-                    ↻
-                </button>
-
             </div>
 
         </section>
@@ -166,20 +156,9 @@
             💾 Save to encrypted vault
         </button>
 
-        <div class="generator-options">
-
-            <label class="checkbox-label">
-
-                <input
-                    type="checkbox"
-                    id="saveToList"
-                >
-
-                <span>Store the password with the account (shown in exports)</span>
-
-            </label>
-
-        </div>
+        <p class="save-hint">
+            Saves the account <b>and its password</b> in the encrypted vault.
+        </p>
 
     </section>
 
@@ -317,42 +296,81 @@
 
             <details class="vault-tools">
 
-                <summary>Import, export &amp; vault tools</summary>
+                <summary>Backup, import, export &amp; vault tools <span id="backupBadge" class="backup-badge hidden">Backup due</span></summary>
 
-                <div class="account-actions">
+                <div class="tool-groups">
 
-                <label for="exportFormat">Export as:</label>
-                <select id="exportFormat">
-                    <option value="txt">TXT</option>
-                    <option value="pdf">PDF</option>
-                    <option value="csv">CSV</option>
-                </select>
+                    <div class="tool-row">
 
-                <button
-                    type="button"
-                    id="exportAccounts"
-                >
-                    ↓ Export list
-                </button>
+                        <div class="tool-group">
 
-                <button
-                    type="button"
-                    id="clearAccounts"
-                >
-                    Clear all
-                </button>
+                            <h3>Backup &amp; restore</h3>
 
-                <button type="button" id="backupVault">
-                    Backup vault
-                </button>
+                            <p class="backup-status" id="backupStatus">Last backup: never</p>
 
-                <button type="button" id="restoreVault">
-                    Restore vault
-                </button>
+                            <div class="tool-buttons">
 
-                <button type="button" id="importCsv">
-                    Import CSV
-                </button>
+                                <button type="button" id="backupVault" class="tool-btn primary">Backup vault</button>
+
+                                <button type="button" id="restoreVault" class="tool-btn">Restore vault</button>
+
+                            </div>
+
+                        </div>
+
+                        <div class="tool-group">
+
+                            <h3>Import / export</h3>
+
+                            <div class="tool-buttons">
+
+                                <button type="button" id="importCsv" class="tool-btn" title="Import accounts from a CSV file">Import</button>
+
+                                <select id="exportFormat" aria-label="Export format">
+                                    <option value="txt">TXT</option>
+                                    <option value="pdf">PDF</option>
+                                    <option value="csv">CSV</option>
+                                </select>
+
+                                <button type="button" id="exportAccounts" class="tool-btn" title="Export the account list (plain text)">Export</button>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                    <div class="tool-row second">
+
+                        <div class="tool-group">
+
+                            <h3>Vault password</h3>
+
+                            <div class="tool-buttons">
+
+                                <button type="button" id="changeVaultPassword" class="tool-btn" title="Change the vault password">Change password</button>
+
+                            </div>
+
+                        </div>
+
+                        <div class="tool-group danger">
+
+                            <h3>Danger zone</h3>
+
+                            <div class="tool-buttons">
+
+                                <button type="button" id="clearAccounts" class="tool-btn danger" title="Delete all accounts (the vault stays)">Delete all accounts</button>
+
+                                <button type="button" id="resetVault" class="tool-btn danger" title="Delete the whole vault">Delete vault…</button>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
 
                 <input
                     type="file"
@@ -362,14 +380,6 @@
                     hidden
                 >
 
-                <button type="button" id="changeVaultPassword">
-                    Change vault password
-                </button>
-
-                <button type="button" id="resetVault" class="danger-link">
-                    Reset vault
-                </button>
-
                 <input
                     type="file"
                     id="restoreVaultInput"
@@ -378,15 +388,7 @@
                     hidden
                 >
 
-            </div>
-
-
-            <p class="storage-note">
-                🔒 Account names, usernames and passwords are encrypted at rest
-                in your browser. Nothing is transmitted.
-            </p>
-
-            <p class="storage-note" id="storageStatus"></p>
+                <p class="storage-note" id="storageStatus"></p>
 
             </details>
 
@@ -841,7 +843,7 @@
 
                     <li>Lock the vault manually or after 10 minutes of inactivity.</li>
 
-                    <li>Back up or restore the encrypted vault.</li>
+                    <li>Back up or restore the encrypted vault. A <b>Backup due</b> badge appears when you have accounts and no backup in the last 30 days.</li>
 
                     <li>Change the vault password (the vault is re-encrypted; make a new backup afterwards).</li>
 
@@ -849,7 +851,7 @@
 
                     <li>Export your account list as TXT, PDF or CSV. Exports are plain text, so you get a warning first.</li>
 
-                    <li>Clear all saved account information.</li>
+                    <li>Delete all accounts (the vault stays) or delete the whole vault, both under <b>Danger zone</b>.</li>
 
                 </ul>
 
@@ -864,9 +866,9 @@
 
                     <li>Click <b>Save to encrypted vault</b> under the generated password to store it as an account. You will be asked for a name and username.</li>
 
-                    <li>Tick <b>Store the password with the account</b> first if you want the password itself saved and shown in exports.</li>
+                    <li>The generated password is stored with the account, encrypted in the vault.</li>
 
-                    <li>Entries saved without the password keep it blank in exports.</li>
+                    <li>To keep only a name or username, add the account in the Accounts tab and leave the password empty.</li>
 
                 </ul>
 
@@ -992,7 +994,7 @@
     <footer class="app-footer">
 
         <span class="version-label">
-            VaultKey v2.0.4
+            VaultKey v2.1.0
         </span>
 
         <span class="privacy-label">

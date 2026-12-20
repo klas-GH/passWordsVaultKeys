@@ -1,6 +1,6 @@
 # VaultKey — Secure Password Generator & Encrypted Vault
 
-**v2.0.4** · Client-side only · No server · No tracking
+**v2.1.0** · Client-side only · No server · No tracking
 
 VaultKey is a fully client-side password generator and account organizer. It runs entirely in your browser — nothing is ever transmitted, stored on a server, or visible to anyone but you.
 
@@ -24,7 +24,7 @@ VaultKey is a fully client-side password generator and account organizer. It run
 - CSV export prefixes name/URL/username/notes cells that start with `= + - @` with an apostrophe so spreadsheets do not run them as formulas; import removes that apostrophe again. Passwords are written exactly as stored.
 
 ### Appearance
-Settings → Appearance: dark (default), light or match system. Only this choice is kept in `localStorage`.
+Settings → Appearance: dark (default), light or match system. Only this choice and the date of your last backup are kept in `localStorage` (neither is secret).
 
 ### Passphrase mode
 - Switch **Generator → Passphrase** to build passphrases from the bundled EFF large wordlist (7,776 words, ~12.9 bits per word), 4–10 words.
@@ -38,10 +38,10 @@ Settings → Appearance: dark (default), light or match system. Only this choice
 - Search accounts by name or username.
 - Copy a saved account password from the account list.
 - Manually lock the vault and automatically lock it after 10 minutes of inactivity; a banner with an **Unlock vault** button shows when locked.
-- **Reset vault** deletes a vault whose password is lost (typed `DELETE` confirmation).
-- Download an encrypted vault backup and restore it from a VaultKey JSON backup.
+- **Delete vault…** (Danger zone) deletes a vault whose password is lost (typed `DELETE` confirmation).
+- Download an encrypted vault backup and restore it from a VaultKey JSON backup. The tools header shows a **Backup due** badge when you have accounts and no backup in the last 30 days (only the date of the last backup is remembered).
 - Export the account list as TXT, PDF or CSV (plain text, with a warning first).
-- Clear all saved accounts.
+- **Delete all accounts** (Danger zone) empties the vault but keeps it.
 
 ### Encrypted Vault (AES-256)
 - Accounts are encrypted at rest with **AES-256-GCM** (key derived via PBKDF2-SHA256, 600,000 iterations).
@@ -50,10 +50,9 @@ Settings → Appearance: dark (default), light or match system. Only this choice
 - Direct/automatic encryption — no option buttons; the vault password is prompted when needed.
 
 ### Saving a generated password (Generator page)
-Click **Save to encrypted vault** under the generated password to store it as an account (you are asked for a name and username). Regenerating or changing settings never triggers a save.
-- **Store the password with the account** (checkbox) — when ticked, the password itself is saved and shown in TXT/PDF exports. When unticked, only the name and username are saved.
+Click **Save to encrypted vault** under the generated password to store it as an account (you are asked for a name and username). The password is stored with the account, encrypted in the vault. Regenerating or changing settings never triggers a save. To keep an entry without a password, add it in the Accounts tab and leave the password empty.
 
-**Export rule:** the exported list shows the password only for entries saved with the password stored. Other entries show `(not saved)`.
+**Export note:** TXT/PDF/CSV exports are plain text and include saved passwords, so a warning appears first. Entries without a password show `(not saved)`.
 
 ---
 
@@ -138,7 +137,7 @@ npm run e2e           # Chromium, site root (about 30 seconds)
 npm run e2e:full      # all three browsers, at the site root and in a /sub/ folder
 ```
 
-It starts its own small local server (nothing to configure) and checks 34 things, including: generator rules, passphrases, saving to the vault, the stored file holding **no readable data**, lock/unlock/lockout/reset, backup and restore (including damaged files), CSV import/export, change password, auto-lock (fake clock), clipboard clearing, themes, layout on desktop and phone sizes, accessibility basics, offline use, and **that the app never contacts any other website**. Options: `--browser=firefox`, `--subpath`, `--headed` (watch it run). The exit code is non-zero when a check fails. Clipboard checks run on Chromium only.
+It starts its own small local server (nothing to configure) and checks 36 things, including: generator rules, passphrases, saving to the vault, the stored file holding **no readable data**, lock/unlock/lockout/reset, backup and restore (including damaged files), CSV import/export, change password, auto-lock (fake clock), clipboard clearing, themes, layout on desktop and phone sizes, accessibility basics, offline use, and **that the app never contacts any other website**. Options: `--browser=firefox`, `--subpath`, `--headed` (watch it run). The exit code is non-zero when a check fails. Clipboard checks run on Chromium only.
 
 ---
 
@@ -146,6 +145,7 @@ It starts its own small local server (nothing to configure) and checks 34 things
 
 | Version | Changes |
 |---------|---------|
+| **2.1.0** | Generator: the "Store the password" checkbox is gone - **Save to encrypted vault** always stores the password with the account (it used to save an entry WITHOUT the password unless the box was ticked); the duplicate small refresh button is removed. Accounts: vault tools are grouped (Backup & restore, Import / export, Vault password, Danger zone) with clearer names ("Delete all accounts", "Delete vault…"); new backup reminder (last backup date, **Backup due** badge after 30 days or when no backup exists). Only the theme choice and the last-backup date are kept in `localStorage` |
 | **2.0.4** | Settings tab no longer overflows sideways on phones (character counters go to one column below 520 px); dialog text box and the two hidden file inputs have accessible names; new optional real-browser check-up suite (`npm run e2e`) |
 | **2.0.3** | Service worker works when hosted in a sub-folder (e.g. GitHub Pages) and always picks up updated files (network-first, installs with `cache: "reload"`); IndexedDB writes are confirmed only after the transaction commits; restoring a backup validates its structure before replacing the vault; Clear all refuses while locked; Quick Guide wording and numbering corrected |
 | **2.0.2** | Dark theme is now the default; "Match system" must be chosen explicitly in Settings → Appearance (saved choices are kept) |

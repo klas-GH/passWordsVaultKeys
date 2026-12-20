@@ -91,7 +91,7 @@ module.exports = async function flows({ browser, browserName, base, origin, cont
 
     // ================= vault =================
     await step("save to vault: asks for a confirmed vault password and stores the account", async () => {
-        const t0 = Date.now(); await page.check("#saveToList"); await page.click("#saveGeneratedBtn");
+        const t0 = Date.now(); await page.click("#saveGeneratedBtn");
         await answer(page, "Save account", "Gmail"); await answer(page, "Username / email", "me@example.com");
         await answer(page, "Vault password", PW1); await answer(page, "Confirm vault password", PW1); await answer(page, "Saved"); await waitClosed(page);
         metrics["first save"] = Date.now() - t0; ok(metrics["first save"] < 15000, "first save is very slow");
@@ -101,11 +101,12 @@ module.exports = async function flows({ browser, browserName, base, origin, cont
         const raw = await storedBlob(page), blob = JSON.parse(raw);
         eq(blob.iterations, 600000, "iterations"); ok(/^[0-9a-f]+$/.test(blob.ciphertext) && blob.salt.length === 32 && blob.iv.length === 24, "blob format");
         const pw = await page.evaluate(() => accounts[0].password);
+        ok(pw.length >= 12, "the generated password should be stored with the account");
         ok(!raw.includes("Gmail") && !raw.includes("me@example.com") && !raw.includes(pw), "plaintext found in the stored vault");
     });
-    await step("storage hygiene: only the theme choice in localStorage; no cookies, no sessionStorage", async () => {
+    await step("storage hygiene: only the theme choice and last-backup date in localStorage; no cookies, no sessionStorage", async () => {
         const s = await page.evaluate(() => ({ local: Object.keys(localStorage), session: Object.keys(sessionStorage), cookie: document.cookie }));
-        ok(s.local.every(k => k === "vaultkey_theme"), "localStorage keys: " + s.local); eq(s.session, [], "sessionStorage"); eq(s.cookie, "", "cookies");
+        ok(s.local.every(k => ["vaultkey_theme", "vaultkey_last_backup"].includes(k)), "localStorage keys: " + s.local); eq(s.session, [], "sessionStorage"); eq(s.cookie, "", "cookies");
     });
     await step("lock: banner appears, list hidden, form cleared, secrets wiped from memory", async () => {
         await page.fill("#accountName", "half typed"); await page.click("#vaultLockBtn");
@@ -153,10 +154,10 @@ module.exports = async function flows({ browser, browserName, base, origin, cont
 
     // ================= backup / import / export =================
     await step("backup is an encrypted file; restoring it brings the old data back (locked)", async () => {
-        await openTools(page); const before = await names(page);
+        ok(await page.isVisible("#backupBadge"), "a Backup due badge should show before the first backup"); await openTools(page); eq((await page.textContent("#backupStatus")).includes("never"), true, "status says never"); const before = await names(page);
         const [download] = await Promise.all([page.waitForEvent("download"), page.click("#backupVault")]); await answer(page, "Backup created"); await waitClosed(page);
         const file = path.join(TMP, "backup.json"); await download.saveAs(file); const text = fs.readFileSync(file, "utf8");
-        eq(JSON.parse(text).application, "VaultKey"); ok(!text.includes("Gmail"), "backup is readable!");
+        eq(JSON.parse(text).application, "VaultKey"); ok(!text.includes("Gmail"), "backup is readable!"); ok(!(await page.isVisible("#backupBadge")), "badge should clear after a backup"); ok((await page.textContent("#backupStatus")).includes("today"), "status says today");
         await page.click('#accountList .saved-account:has(strong:text-is("Mail")) button[data-action=delete]'); await answer(page, "Delete account"); await settle(page); ok(!(await names(page)).includes("Mail"), "setup delete");
         await page.setInputFiles("#restoreVaultInput", file); await answer(page, "Restore backup"); await answer(page, "Backup restored"); await waitClosed(page);
         ok(await page.isVisible("#vaultStatus"), "locked after restore"); await page.click("#unlockVaultBtn"); await answer(page, "Unlock vault", PW1); await waitUnlocked(page); eq(await names(page), before, "restored list");
@@ -195,13 +196,13 @@ module.exports = async function flows({ browser, browserName, base, origin, cont
         await page.reload(); await page.waitForSelector("#password"); await page.waitForTimeout(500); await openTab(page, "accountsPanel");
         await page.click("#unlockVaultBtn"); await answer(page, "Unlock vault", PW1); await answer(page, "Wrong password"); await answer(page, "Unlock vault", PW2); await waitUnlocked(page); ok((await names(page)).includes("Gmail"), "data intact");
     });
-    await step("3 wrong passwords: lockout without deleting; Reset vault needs a typed DELETE", async () => {
+    await step("3 wrong passwords: lockout without deleting; Delete vault needs a typed DELETE", async () => {
         await page.click("#vaultLockBtn"); await page.click("#unlockVaultBtn");
         for (let i = 0; i < 3; i++) { await answer(page, "Unlock vault", "nope-nope-nope"); if (i < 2) await answer(page, "Wrong password"); }
         await answer(page, "Vault still locked"); await waitClosed(page); ok(!!(await storedBlob(page)), "vault was deleted by failed attempts!");
         await page.click("#unlockVaultBtn"); await answer(page, "Too many attempts"); await waitClosed(page);
-        await openTools(page); await page.click("#resetVault"); await answer(page, "Reset vault"); await answer(page, "Confirm reset", "delete"); await answer(page, "Reset cancelled"); await waitClosed(page); ok(!!(await storedBlob(page)), "deleted without typing DELETE");
-        await page.click("#resetVault"); await answer(page, "Reset vault"); await answer(page, "Confirm reset", "DELETE"); await answer(page, "Vault reset"); await waitClosed(page); eq(await storedBlob(page), undefined, "vault should be gone");
+        await openTools(page); await page.click("#resetVault"); await answer(page, "Delete vault"); await answer(page, "Confirm deletion", "delete"); await answer(page, "Deletion cancelled"); await waitClosed(page); ok(!!(await storedBlob(page)), "deleted without typing DELETE");
+        await page.click("#resetVault"); await answer(page, "Delete vault"); await answer(page, "Confirm deletion", "DELETE"); await answer(page, "Vault deleted"); await waitClosed(page); eq(await storedBlob(page), undefined, "vault should be gone");
     });
 
     // ================= interface =================
@@ -226,6 +227,32 @@ module.exports = async function flows({ browser, browserName, base, origin, cont
             }
         }
         eq(bad, [], "layout problems");
+    });
+    await step("layout: with the vault tools open, the tab still fits on a normal laptop screen", async () => {
+        await page.evaluate(() => { for (let i = 1; i <= 6; i++) accounts.push({ id: "L" + i, name: "Layout " + i, username: "u" + i, password: "p", url: "", notes: "" }); renderAccounts(); });
+        const bad = [];
+        for (const [w, h] of [[1920, 1080], [1366, 768], [390, 844]]) {
+            await page.setViewportSize({ width: w, height: h }); await openTab(page, "accountsPanel"); await openTools(page);
+            const m = await page.evaluate(() => { const p = document.querySelector(".tab-panel.active"); return { fits: p.scrollHeight <= p.clientHeight + 1, sideways: document.documentElement.scrollWidth > innerWidth + 1, rows: document.getElementById("accountList").clientHeight }; });
+            if (w >= 700 && !m.fits) bad.push(`${w}x${h} tools-open tab scrolls`); if (m.sideways) bad.push(`${w}x${h} overflows sideways`); if (m.rows < 90) bad.push(`${w}x${h} account list squeezed to ${m.rows}px`);
+        }
+        await page.evaluate(() => { accounts = accounts.filter(a => !a.id.startsWith("L")); renderAccounts(); }); await page.setViewportSize({ width: 1280, height: 800 });
+        eq(bad, [], "layout problems");
+    });
+    await step("layout: still fits with taller system fonts (Windows/Android) - tools open, 1366x768", async () => {
+        // A constructed stylesheet is allowed by the page's strict CSP; it simulates taller line spacing.
+        await page.setViewportSize({ width: 1366, height: 768 });
+        const applied = await page.evaluate(() => { try { const s = new CSSStyleSheet(); s.replaceSync("*{line-height:1.45 !important}"); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; return true; } catch (e) { return false; } });
+        if (!applied) throw new Skip("this browser cannot inject a test stylesheet");
+        await page.evaluate(() => { for (let i = 1; i <= 6; i++) accounts.push({ id: "T" + i, name: "Tall " + i, username: "u" + i, password: "p", url: "", notes: "" }); renderAccounts(); });
+        const bad = [];
+        for (const t of ["generatorPanel", "accountsPanel", "settingsPanel"]) {
+            await openTab(page, t); if (t === "accountsPanel") await openTools(page);
+            const m = await page.evaluate(() => { const p = document.querySelector(".tab-panel.active"); return { over: p.scrollHeight - p.clientHeight, list: document.getElementById("accountList").clientHeight }; });
+            if (m.over > 1) bad.push(`${t} is ${m.over}px too tall`); if (t === "accountsPanel" && m.list < 70) bad.push(`account list only ${m.list}px`);
+        }
+        await page.evaluate(() => { accounts = accounts.filter(a => !a.id.startsWith("T")); renderAccounts(); document.adoptedStyleSheets = []; }); await page.setViewportSize({ width: 1280, height: 800 });
+        eq(bad, [], "layout problems with taller fonts");
     });
     await step("accessibility basics: buttons and fields have names; no duplicate ids", async () => {
         const r = await page.evaluate(() => ({

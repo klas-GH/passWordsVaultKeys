@@ -230,8 +230,6 @@ async function saveGeneratedAccount() {
 
     const generatedPassword = currentPassword;
 
-    const savePasswordToList = elements.saveToList.checked;
-
     const name = await appPrompt(
         "Save account",
         "App / Service name:"
@@ -264,7 +262,7 @@ async function saveGeneratedAccount() {
 
         // Password is listed/exported only when "Save to account list" is checked.
 
-        password: savePasswordToList ? generatedPassword : "",
+        password: generatedPassword,
 
         url: "",
 
@@ -290,9 +288,7 @@ async function saveGeneratedAccount() {
 
     await appAlert(
         "Saved",
-        savePasswordToList
-            ? "Account saved to the encrypted vault and included in account exports."
-            : "Account saved to the encrypted vault without an export password."
+        "Account and password saved to the encrypted vault."
     );
 
 }

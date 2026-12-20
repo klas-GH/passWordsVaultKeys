@@ -72,7 +72,7 @@ async function checkClipboardClearBehavior(clipboardText, assertion) {
 
 }
 
-describe("VaultKey v2.0.4 regression", () => {
+describe("VaultKey v2.1.0 regression", () => {
 
     beforeEach(() => {
 
@@ -92,7 +92,7 @@ describe("VaultKey v2.0.4 regression", () => {
 
             expect(
                 win().document.querySelector(".version-label").textContent.trim()
-            ).toBe("VaultKey v2.0.4");
+            ).toBe("VaultKey v2.1.0");
 
         });
 
@@ -625,8 +625,6 @@ describe("v1.8.2+ behaviour", () => {
 
         win().document.body.classList.remove("printing");
 
-        $("saveToList").checked = false;
-
         win().setGeneratorMode("chars");
 
         vi.restoreAllMocks();
@@ -792,8 +790,6 @@ describe("v1.8.2+ behaviour", () => {
 
             const prompts = stubPrompts({});
 
-            $("saveToList").checked = true;
-
             win().generatePassword();
 
             win().generatePassword();
@@ -804,7 +800,7 @@ describe("v1.8.2+ behaviour", () => {
 
         });
 
-        it("saves the generated password only when the checkbox is ticked", async () => {
+        it("always saves the generated password with the account", async () => {
 
             const store = await resetState();
 
@@ -815,15 +811,15 @@ describe("v1.8.2+ behaviour", () => {
                 "Confirm vault password": PW
             });
 
-            $("saveToList").checked = true;
-
             win().generatePassword();
 
             const generated = visibleText();
 
             await win().saveGeneratedAccount();
 
-            $("saveToList").checked = false;
+            win().generatePassword();
+
+            const second = visibleText();
 
             await win().saveGeneratedAccount();
 
@@ -833,7 +829,11 @@ describe("v1.8.2+ behaviour", () => {
 
             expect(saved[0]).toMatchObject({ name: "Gmail", username: "me@example.com", password: generated });
 
-            expect(saved[1].password).toBe("");
+            expect(saved[1].password).toBe(second);
+
+            expect(saved.every(account => account.password.length >= 12)).toBe(true);
+
+            expect(alerts.at(-1).message).toContain("password saved");
 
         });
 
@@ -881,7 +881,7 @@ describe("v1.8.2+ behaviour", () => {
 
         });
 
-        it("locks out after 3 wrong passwords without deleting, and Reset vault clears the lockout", async () => {
+        it("locks out after 3 wrong passwords without deleting, and Delete vault clears the lockout", async () => {
 
             vi.spyOn(win().console, "error").mockImplementation(() => {});
 
@@ -911,13 +911,13 @@ describe("v1.8.2+ behaviour", () => {
             // Explicit reset needs a typed DELETE.
             win().appConfirm = async () => true;
 
-            stubPrompts({ "Confirm reset": "delete" });
+            stubPrompts({ "Confirm deletion": "delete" });
 
             await win().resetVault();
 
             expect(store.deletes).toBe(0);
 
-            stubPrompts({ "Confirm reset": "DELETE" });
+            stubPrompts({ "Confirm deletion": "DELETE" });
 
             await win().resetVault();
 
@@ -1803,7 +1803,7 @@ describe("v2.0.3 service worker", () => {
             },
             caches: {
                 open: async () => cache,
-                keys: async () => ["vaultkey-v0.0.1", "vaultkey-v2.0.4"],
+                keys: async () => ["vaultkey-v0.0.1", "vaultkey-v2.1.0"],
                 delete: vi.fn(async () => true),
                 match: vi.fn(async request => { store.matches.push(request.url || request); return cached; })
             },
@@ -1942,7 +1942,7 @@ describe("v2.0.3 service worker", () => {
 
         expect(sandbox.caches.delete).toHaveBeenCalledWith("vaultkey-v0.0.1");
 
-        expect(sandbox.caches.delete).not.toHaveBeenCalledWith("vaultkey-v2.0.4");
+        expect(sandbox.caches.delete).not.toHaveBeenCalledWith("vaultkey-v2.1.0");
 
     });
 
@@ -2077,7 +2077,7 @@ describe("v2.0.3 backup validation", () => {
 
     });
 
-    it("refuses Clear all while the vault is locked", async () => {
+    it("refuses Delete all accounts while the vault is locked", async () => {
 
         const alerts = []; const original = win().appAlert;
 
@@ -2127,6 +2127,267 @@ describe("v2.0.4 phone layout and accessibility", () => {
         const css = fs.readFileSync(path.join(ROOT, "style.css"), "utf8");
 
         expect(css).toMatch(/@media \(max-width: 520px\)\s*\{\s*\.categories\s*\{\s*grid-template-columns: 1fr;/);
+
+    });
+
+});
+
+
+/* =========================================================
+   v2.1.0 tests: simpler generator, grouped tools, backup reminder
+========================================================= */
+
+describe("v2.1.0 generator tab", () => {
+
+    it("has no 'store the password' checkbox and no duplicate refresh button", () => {
+
+        expect($("saveToList")).toBeNull();
+
+        expect($("refreshBtn")).toBeNull();
+
+        expect($("generateBtn")).not.toBeNull();
+
+        expect($("saveGeneratedBtn")).not.toBeNull();
+
+    });
+
+    it("the Generate button still makes a new password each time", () => {
+
+        const seen = new Set();
+
+        for (let i = 0; i < 20; i++) {
+
+            $("generateBtn").click();
+
+            seen.add(win().currentPassword === undefined ? $("password").textContent : $("password").textContent + i);
+
+        }
+
+        expect(seen.size).toBe(20);
+
+    });
+
+    it("tells the user that the password is saved with the account", () => {
+
+        expect(win().document.querySelector(".save-hint").textContent).toContain("and its password");
+
+    });
+
+});
+
+describe("v2.1.0 vault tools", () => {
+
+    it("groups the tools under clear headings, with every control still present", () => {
+
+        const groups = [...win().document.querySelectorAll("details.vault-tools .tool-group h3")].map(h => h.textContent.trim());
+
+        expect(groups).toEqual(["Backup & restore", "Import / export", "Vault password", "Danger zone"]);
+
+        const danger = win().document.querySelector(".tool-group.danger");
+
+        expect([...danger.querySelectorAll("button")].map(b => b.id)).toEqual(["clearAccounts", "resetVault"]);
+
+        expect(danger.textContent).toContain("Delete all accounts");
+
+        expect(danger.textContent).toContain("Delete vault");
+
+        const backup = win().document.querySelectorAll(".tool-group")[0];
+
+        expect([...backup.querySelectorAll("button")].map(b => b.id)).toEqual(["backupVault", "restoreVault"]);
+
+    });
+
+    it("arranges the groups in two rows of two", () => {
+
+        const rows = [...win().document.querySelectorAll("details.vault-tools .tool-row")];
+
+        expect(rows).toHaveLength(2);
+
+        rows.forEach(row => expect(row.querySelectorAll(".tool-group")).toHaveLength(2));
+
+    });
+
+    it("has accessible names for the export format list", () => {
+
+        expect($("exportFormat").getAttribute("aria-label")).toBe("Export format");
+
+    });
+
+});
+
+describe("v2.1.0 backup reminder", () => {
+
+    let originals;
+
+    const DAY = 86400000;
+
+    function memoryStore(initial) {
+
+        const store = { value: initial, puts: [] };
+
+        win().idbGet = async () => store.value;
+
+        win().idbPut = async (key, value) => { store.value = value; store.puts.push(value); };
+
+        win().idbDelete = async () => { store.value = undefined; };
+
+        return store;
+
+    }
+
+    async function vaultWithAccount() {
+
+        win().lockVaultNow("");
+
+        memoryStore(undefined);
+
+        await win().loadAccounts();
+
+        win().resetAccountForm();
+
+        win().appPrompt = async title => (title === "Vault password" || title === "Confirm vault password" ? PW : null);
+
+        $("accountName").value = "Site";
+
+        await win().handleAccountSubmit({ preventDefault() {} });
+
+    }
+
+    beforeEach(() => {
+
+        originals = {};
+
+        SAVED_FUNCTIONS.forEach(name => { originals[name] = win()[name]; });
+
+        win().appAlert = async () => true;
+
+        win().localStorage.removeItem("vaultkey_last_backup");
+
+    });
+
+    afterEach(() => {
+
+        SAVED_FUNCTIONS.forEach(name => { win()[name] = originals[name]; });
+
+        win().lockVaultNow("");
+
+        win().localStorage.removeItem("vaultkey_last_backup");
+
+        win().updateBackupStatus();
+
+    });
+
+    it("shows nothing to worry about when there is no data", async () => {
+
+        win().lockVaultNow("");
+
+        memoryStore(undefined);
+
+        await win().loadAccounts();
+
+        win().updateBackupStatus();
+
+        expect($("backupBadge").classList.contains("hidden")).toBe(true);
+
+        expect($("backupStatus").textContent).toBe("Last backup: never");
+
+    });
+
+    it("asks for a backup as soon as the vault holds an account and none was made", async () => {
+
+        await vaultWithAccount();
+
+        expect($("backupBadge").classList.contains("hidden")).toBe(false);
+
+        expect($("backupStatus").textContent).toBe("Last backup: never");
+
+        expect($("backupStatus").classList.contains("due")).toBe(true);
+
+    });
+
+    it("a backup download records today's date and clears the reminder", async () => {
+
+        await vaultWithAccount();
+
+        win().downloadBlob = vi.fn();
+
+        await win().backupVault();
+
+        expect(win().downloadBlob).toHaveBeenCalledTimes(1);
+
+        const saved = Date.parse(win().localStorage.getItem("vaultkey_last_backup"));
+
+        expect(Math.abs(Date.now() - saved)).toBeLessThan(5000);
+
+        expect($("backupStatus").textContent).toBe("Last backup: today");
+
+        expect($("backupBadge").classList.contains("hidden")).toBe(true);
+
+    });
+
+    it("starts reminding again after 30 days, and describes the age in words", async () => {
+
+        await vaultWithAccount();
+
+        const check = (daysAgo, text, due) => {
+
+            win().localStorage.setItem("vaultkey_last_backup", new Date(Date.now() - daysAgo * DAY - 3600000).toISOString());
+
+            win().updateBackupStatus();
+
+            expect($("backupStatus").textContent).toContain(text);
+
+            expect($("backupBadge").classList.contains("hidden")).toBe(!due);
+
+        };
+
+        check(1, "yesterday", false);
+
+        check(12, "12 days ago", false);
+
+        check(29, "29 days ago", false);
+
+        check(30, "30 days ago", true);
+
+        check(90, "90 days ago", true);
+
+    });
+
+    it("keeps reminding for a locked vault and ignores a damaged date", async () => {
+
+        await vaultWithAccount();
+
+        win().downloadBlob = vi.fn();
+
+        await win().backupVault();
+
+        win().localStorage.setItem("vaultkey_last_backup", "not a date");
+
+        win().lockVaultNow("");
+
+        win().updateBackupStatus();
+
+        expect($("backupStatus").textContent).toContain("never");
+
+        expect($("backupBadge").classList.contains("hidden")).toBe(false);
+
+    });
+
+    it("does not record a backup when there is nothing to back up", async () => {
+
+        win().lockVaultNow("");
+
+        memoryStore(undefined);
+
+        await win().loadAccounts();
+
+        win().downloadBlob = vi.fn();
+
+        await win().backupVault();
+
+        expect(win().downloadBlob).not.toHaveBeenCalled();
+
+        expect(win().localStorage.getItem("vaultkey_last_backup")).toBeNull();
 
     });
 

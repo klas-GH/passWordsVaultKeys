@@ -115,11 +115,6 @@ async function initializeVaultKey() {
         generatePassword
     );
 
-    elements.refreshBtn.addEventListener(
-        "click",
-        generatePassword
-    );
-
     elements.copyBtn.addEventListener(
         "click",
         copyPassword

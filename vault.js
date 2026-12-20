@@ -517,7 +517,7 @@ async function unlockVault() {
 
         "Vault still locked",
 
-        `Incorrect password ${UNLOCK_MAX_ATTEMPTS} times. Your vault was NOT deleted. Try again in ${UNLOCK_LOCKOUT_MS / 1000} seconds, or restore a backup. If the password is lost for good, use "Reset vault" in the Accounts tab.`
+        `Incorrect password ${UNLOCK_MAX_ATTEMPTS} times. Your vault was NOT deleted. Try again in ${UNLOCK_LOCKOUT_MS / 1000} seconds, or restore a backup. If the password is lost for good, use "Delete vault" in the Accounts tab (Danger zone).`
 
     );
 
@@ -554,7 +554,7 @@ async function updateStorageStatus() {
     if (!navigator.storage || typeof navigator.storage.persisted !== "function") {
 
         elements.storageStatus.textContent =
-            "Storage protection: not supported by this browser. Keep a vault backup.";
+            "Storage: not supported by this browser - keep a vault backup.";
 
         return;
 
@@ -565,8 +565,8 @@ async function updateStorageStatus() {
         const persisted = await navigator.storage.persisted();
 
         elements.storageStatus.textContent = persisted
-            ? "Storage protection: persistent. The browser will not clear the vault automatically."
-            : "Storage protection: not guaranteed. The browser may clear data when space is low. Keep a vault backup.";
+            ? "Storage: persistent - the browser will not clear the vault by itself."
+            : "Storage: not guaranteed - the browser may clear data, keep a backup.";
 
     } catch (error) {
 
@@ -790,7 +790,7 @@ async function resetVault() {
 
     const proceed = await appConfirm(
 
-        "Reset vault",
+        "Delete vault",
 
         "This permanently deletes the encrypted vault and everything in it. If you might still remember the password, cancel and use Backup vault first.",
 
@@ -808,7 +808,7 @@ async function resetVault() {
 
     const typed = await appPrompt(
 
-        "Confirm reset",
+        "Confirm deletion",
 
         "Type DELETE (capital letters) to permanently delete the vault."
 
@@ -816,7 +816,7 @@ async function resetVault() {
 
     if (typed !== "DELETE") {
 
-        await appAlert("Reset cancelled", "Nothing was deleted.");
+        await appAlert("Deletion cancelled", "Nothing was deleted.");
 
         return;
 
@@ -836,13 +836,13 @@ async function resetVault() {
 
         renderAccounts();
 
-        await appAlert("Vault reset", "The vault was deleted. You can create a new one by saving an account.");
+        await appAlert("Vault deleted", "The vault was deleted. You can create a new one by saving an account.");
 
     } catch (error) {
 
         console.error("Vault reset error:", error);
 
-        await appAlert("Reset error", "Unable to delete the vault.");
+        await appAlert("Delete error", "Unable to delete the vault.");
 
     }
 

@@ -2,11 +2,11 @@
 "use strict";
 
 /* =========================================
-   VAULTKEY v2.0.4
+   VAULTKEY v2.1.0
    PART 1 — CONFIGURATION AND SECURITY
 ========================================= */
 
-const APP_VERSION = "2.0.4";
+const APP_VERSION = "2.1.0";
 const MIN_LENGTH = 12;
 const MAX_LENGTH = 32;
 const MIN_CATEGORY = 2;
@@ -15,6 +15,10 @@ const VAULT_PBKDF2_ITERATIONS = 600000;
 const LEGACY_PBKDF2_ITERATIONS = 100000;
 const VAULT_AUTO_LOCK_MS = 10 * 60 * 1000;
 const CLIPBOARD_AUTO_CLEAR_MS = 30 * 1000;
+
+// Date of the last backup download (not secret) and when to nag.
+const BACKUP_KEY = "vaultkey_last_backup";
+const BACKUP_REMINDER_DAYS = 30;
 
 const STORAGE_KEY = "vaultkey_accounts_v1";
 
@@ -72,7 +76,6 @@ const elements = {
     password: $("password"),
     copyBtn: $("copyBtn"),
     toggleVisibilityBtn: $("toggleVisibilityBtn"),
-    refreshBtn: $("refreshBtn"),
     generateBtn: $("generateBtn"),
 
     length: $("length"),
@@ -113,7 +116,6 @@ const elements = {
     closeGuide: $("closeGuide"),
     guideDone: $("guideDone"),
 
-    saveToList: $("saveToList"),
     saveGeneratedBtn: $("saveGeneratedBtn"),
 
     modeChars: $("modeChars"),
@@ -130,6 +132,8 @@ const elements = {
     accountNotes: $("accountNotes"),
     changeVaultPassword: $("changeVaultPassword"),
     storageStatus: $("storageStatus"),
+    backupStatus: $("backupStatus"),
+    backupBadge: $("backupBadge"),
 
     importCsv: $("importCsv"),
     importCsvInput: $("importCsvInput"),
