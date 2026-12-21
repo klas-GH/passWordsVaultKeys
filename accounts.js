@@ -764,6 +764,17 @@ function lockVaultNow(reason) {
 
     lockReason = reason;
 
+    // A plain-text export view must not stay on screen after locking.
+    const exportView = document.getElementById("print-export");
+
+    if (exportView) {
+
+        exportView.remove();
+
+    }
+
+    document.body.classList.remove("printing");
+
     // Clear anything sensitive still sitting in the UI.
     resetAccountForm();
 

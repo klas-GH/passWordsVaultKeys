@@ -68,6 +68,21 @@ function closeGuide() {
 /* INITIALIZE APPLICATION */
 async function initializeVaultKey() {
 
+    if (APP_FRAMED) {
+
+        const notice = document.createElement("p");
+
+        notice.style.padding = "24px";
+
+        notice.textContent =
+            "For your safety, VaultKey does not run inside another page. Open it directly in its own browser tab.";
+
+        document.body.replaceChildren(notice);
+
+        return;
+
+    }
+
     // Check required HTML elements.
     if (!checkElements()) {
 

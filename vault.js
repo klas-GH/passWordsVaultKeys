@@ -82,6 +82,13 @@ async function decryptAccounts(encryptedJson, password) {
         ? parsed.iterations
         : LEGACY_PBKDF2_ITERATIONS;
 
+    // A crafted file must not be able to freeze the browser or request a trivially weak setting.
+    if (iterations < VAULT_MIN_ITERATIONS || iterations > VAULT_MAX_ITERATIONS) {
+
+        throw new Error("Unsupported vault parameters.");
+
+    }
+
     const salt = hexToBytes(parsed.salt);
 
     const iv = hexToBytes(parsed.iv);
@@ -167,8 +174,8 @@ function isValidVaultBlob(text) {
             (
                 blob.iterations === undefined ||
                 (Number.isSafeInteger(blob.iterations) &&
-                    blob.iterations >= 1 &&
-                    blob.iterations <= 10000000)
+                    blob.iterations >= VAULT_MIN_ITERATIONS &&
+                    blob.iterations <= VAULT_MAX_ITERATIONS)
             );
 
     } catch {
@@ -176,6 +183,43 @@ function isValidVaultBlob(text) {
         return false;
 
     }
+
+}
+
+/* Vaults written before v1.8.0 stored no iteration count. Only those can have been
+   affected by the old first-save bug, so only those get the recovery attempt. */
+
+function isLegacyVaultFormat(text) {
+
+    try {
+
+        return JSON.parse(text).iterations === undefined;
+
+    } catch {
+
+        return false;
+
+    }
+
+}
+
+/* Vault password rules (the vault password is the only thing protecting the data). */
+
+function checkVaultPassword(password) {
+
+    if (password.length < MIN_VAULT_PASSWORD_LENGTH) {
+
+        return ["Password too short", `Use at least ${MIN_VAULT_PASSWORD_LENGTH} characters.`];
+
+    }
+
+    if (new Set(password).size < VAULT_MIN_DISTINCT_CHARS) {
+
+        return ["Password too simple", `Use at least ${VAULT_MIN_DISTINCT_CHARS} different characters. Tip: 5 or more random words (Generator → Passphrase) are strong and easy to remember.`];
+
+    }
+
+    return null;
 
 }
 
@@ -314,7 +358,7 @@ async function ensureVaultPassword() {
 
         const password = await promptVault(
 
-            "No vault password set. Create a vault password (12 characters minimum):"
+            "No vault password set. Create a vault password (12 characters minimum). Tip: 5 or more random words (Generator → Passphrase) are strong and easy to remember:"
 
         );
 
@@ -324,9 +368,11 @@ async function ensureVaultPassword() {
 
         }
 
-        if (password.length < 12) {
+        const problem = checkVaultPassword(password);
 
-            await appAlert("Password too short", "Use at least 12 characters for the vault password.");
+        if (problem) {
+
+            await appAlert(problem[0], problem[1]);
 
             continue;
 
@@ -455,13 +501,17 @@ async function unlockVault() {
 
             let legacyAccounts = null;
 
-            try {
+            if (isLegacyVaultFormat(stored)) {
 
-                legacyAccounts = await decryptAccounts(stored, "[object Promise]");
+                try {
 
-            } catch {
+                    legacyAccounts = await decryptAccounts(stored, "[object Promise]");
 
-                // This was not encrypted by the legacy first-save bug.
+                } catch {
+
+                    // This was not encrypted by the legacy first-save bug.
+
+                }
 
             }
 
@@ -686,9 +736,11 @@ async function changeVaultPassword() {
 
         }
 
-        if (candidate.length < MIN_VAULT_PASSWORD_LENGTH) {
+        const problem = checkVaultPassword(candidate);
 
-            await appAlert("Password too short", `Use at least ${MIN_VAULT_PASSWORD_LENGTH} characters.`);
+        if (problem) {
+
+            await appAlert(problem[0], problem[1]);
 
             continue;
 

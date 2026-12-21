@@ -123,6 +123,26 @@ module.exports = async function flows({ browser, browserName, base, origin, cont
         ok(await page.isVisible("#vaultStatus"), "should be locked after reload"); await page.click("#unlockVaultBtn"); await answer(page, "Unlock vault", PW1); await waitUnlocked(page); eq(await names(page), ["Gmail"]);
     });
 
+    await step("tampering: a changed vault file is refused, nothing is deleted, the original still opens", async () => {
+        await page.click("#vaultLockBtn");
+        const original = await page.evaluate(async () => { const raw = await idbGet(BLOB_KEY); const b = JSON.parse(raw); b.ciphertext = b.ciphertext.slice(0, -1) + (b.ciphertext.slice(-1) === "0" ? "1" : "0"); await idbPut(BLOB_KEY, JSON.stringify(b)); return raw; });
+        await page.click("#unlockVaultBtn"); await answer(page, "Unlock vault", PW1); await answer(page, "Wrong password"); await waitDialog(page, "Unlock vault"); await page.click("#appDialogClose"); await waitClosed(page);
+        ok(await page.isVisible("#vaultStatus"), "should stay locked"); ok(!!(await storedBlob(page)), "the vault was deleted!");
+        await page.evaluate(raw => idbPut(BLOB_KEY, raw), original);
+        await page.click("#unlockVaultBtn"); await answer(page, "Unlock vault", PW1); await waitUnlocked(page); eq(await names(page), ["Gmail"], "original vault opens again");
+    });
+    await step("every save uses a fresh salt and IV", async () => {
+        eq(await page.evaluate(async () => { const a = JSON.parse(await idbGet(BLOB_KEY)); await saveAccounts(); const b = JSON.parse(await idbGet(BLOB_KEY)); return { saltChanged: a.salt !== b.salt, ivChanged: a.iv !== b.iv, ciphertextChanged: a.ciphertext !== b.ciphertext }; }), { saltChanged: true, ivChanged: true, ciphertextChanged: true });
+    });
+    await step("clickjacking protection: the app refuses to run inside another page", async () => {
+        const host = await ctx.newPage();
+        await host.setContent(`<iframe id="f" src="${base}" width="600" height="400"></iframe>`);
+        const frame = await (await host.waitForSelector("#f")).contentFrame();
+        await frame.waitForFunction(() => document.body && document.body.textContent.includes("does not run inside another page"), null, { timeout: 10000 });
+        eq(await frame.$("#password"), null, "the app UI must not be present");
+        await host.close();
+    });
+
     // ================= accounts =================
     await step("add account with URL + notes; a bare domain becomes https://", async () => {
         await page.fill("#accountName", "GitHub"); await page.fill("#accountUsername", "octo"); await page.fill("#accountPassword", "p@ss w0rd!"); await page.fill("#accountUrl", "github.com"); await page.fill("#accountNotes", "work\nline2");

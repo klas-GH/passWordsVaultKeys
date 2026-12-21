@@ -72,7 +72,7 @@ async function checkClipboardClearBehavior(clipboardText, assertion) {
 
 }
 
-describe("VaultKey v2.1.0 regression", () => {
+describe("VaultKey v2.1.1 regression", () => {
 
     beforeEach(() => {
 
@@ -92,7 +92,7 @@ describe("VaultKey v2.1.0 regression", () => {
 
             expect(
                 win().document.querySelector(".version-label").textContent.trim()
-            ).toBe("VaultKey v2.1.0");
+            ).toBe("VaultKey v2.1.1");
 
         });
 
@@ -409,10 +409,15 @@ describe("VaultKey v2.1.0 regression", () => {
 
         it("recovers and re-encrypts vaults created by the old first-save bug", async () => {
 
-            const oldVault = await win().encryptAccounts(
+            // Files written before v1.8.0 stored no iteration count.
+            const legacyBlob = JSON.parse(await win().encryptAccounts(
                 [{ id: "legacy", name: "Legacy", username: "user", password: "secret" }],
                 "[object Promise]"
-            );
+            ));
+
+            delete legacyBlob.iterations;
+
+            const oldVault = JSON.stringify(legacyBlob);
 
             const password = "new-vault-password";
 
@@ -1803,7 +1808,7 @@ describe("v2.0.3 service worker", () => {
             },
             caches: {
                 open: async () => cache,
-                keys: async () => ["vaultkey-v0.0.1", "vaultkey-v2.1.0"],
+                keys: async () => ["vaultkey-v0.0.1", "vaultkey-v2.1.1"],
                 delete: vi.fn(async () => true),
                 match: vi.fn(async request => { store.matches.push(request.url || request); return cached; })
             },
@@ -1942,7 +1947,7 @@ describe("v2.0.3 service worker", () => {
 
         expect(sandbox.caches.delete).toHaveBeenCalledWith("vaultkey-v0.0.1");
 
-        expect(sandbox.caches.delete).not.toHaveBeenCalledWith("vaultkey-v2.1.0");
+        expect(sandbox.caches.delete).not.toHaveBeenCalledWith("vaultkey-v2.1.1");
 
     });
 
@@ -2388,6 +2393,321 @@ describe("v2.1.0 backup reminder", () => {
         expect(win().downloadBlob).not.toHaveBeenCalled();
 
         expect(win().localStorage.getItem("vaultkey_last_backup")).toBeNull();
+
+    });
+
+});
+
+
+/* =========================================================
+   v2.1.1 tests: security hardening
+========================================================= */
+
+describe("v2.1.1 security hardening", () => {
+
+    let originals;
+
+    let alerts;
+
+    function memoryStore(initial) {
+
+        const store = { value: initial, puts: [], deletes: 0 };
+
+        win().idbGet = async () => store.value;
+
+        win().idbPut = async (key, value) => { store.value = value; store.puts.push(value); };
+
+        win().idbDelete = async () => { store.value = undefined; store.deletes++; };
+
+        return store;
+
+    }
+
+    async function emptyVault() {
+
+        win().lockVaultNow("");
+
+        const store = memoryStore(undefined);
+
+        await win().loadAccounts();
+
+        win().resetAccountForm();
+
+        return store;
+
+    }
+
+    async function addAccount(name) {
+
+        $("accountName").value = name;
+
+        await win().handleAccountSubmit({ preventDefault() {} });
+
+    }
+
+    beforeEach(() => {
+
+        originals = {};
+
+        SAVED_FUNCTIONS.forEach(name => { originals[name] = win()[name]; });
+
+        alerts = [];
+
+        win().appAlert = async (title, message) => { alerts.push({ title, message }); return true; };
+
+    });
+
+    afterEach(() => {
+
+        SAVED_FUNCTIONS.forEach(name => { win()[name] = originals[name]; });
+
+        win().lockVaultNow("");
+
+        vi.restoreAllMocks();
+
+    });
+
+    describe("vault file parameters", () => {
+
+        it("refuses a vault whose iteration count is outside the accepted range, before doing any work", async () => {
+
+            const blob = JSON.parse(await win().encryptAccounts([{ id: "1", name: "A", username: "u", password: "p" }], PW));
+
+            for (const iterations of [1, 99999, 10000001, 99999999999]) {
+
+                await expect(win().decryptAccounts(JSON.stringify({ ...blob, iterations }), PW)).rejects.toThrow(/Unsupported/);
+
+            }
+
+            // The real value still works.
+            await expect(win().decryptAccounts(JSON.stringify(blob), PW)).resolves.toHaveLength(1);
+
+        });
+
+        it("recognises old-format vault files (no iteration count) only", async () => {
+
+            const current = await win().encryptAccounts([], PW);
+
+            const old = JSON.parse(current); delete old.iterations;
+
+            expect(win().isLegacyVaultFormat(current)).toBe(false);
+
+            expect(win().isLegacyVaultFormat(JSON.stringify(old))).toBe(true);
+
+            expect(win().isLegacyVaultFormat("not json")).toBe(false);
+
+        });
+
+        it("does not run the old-bug recovery on a current vault, so a typed password never replaces the real one", async () => {
+
+            vi.spyOn(win().console, "error").mockImplementation(() => {});
+
+            // Current format (has an iteration count) but encrypted with the literal text the old bug used.
+            const blob = await win().encryptAccounts([{ id: "1", name: "A", username: "u", password: "p" }], "[object Promise]");
+
+            win().lockVaultNow("");
+
+            const store = memoryStore(blob);
+
+            await win().loadAccounts();
+
+            win().appPrompt = async () => "some-other-password-1";
+
+            expect(await win().unlockVault()).toBe(false);
+
+            expect(store.puts).toHaveLength(0);
+
+            expect(store.value).toBe(blob);
+
+            // Clean up the lockout this test caused.
+            win().appConfirm = async () => true;
+
+            win().appPrompt = async () => "DELETE";
+
+            await win().resetVault();
+
+            expect(store.deletes).toBe(1);
+
+        });
+
+    });
+
+    describe("vault password rules", () => {
+
+        it("explains the rules and accepts a good passphrase", () => {
+
+            expect(win().checkVaultPassword("short")[0]).toBe("Password too short");
+
+            expect(win().checkVaultPassword("aaaaaaaaaaaa")[0]).toBe("Password too simple");
+
+            expect(win().checkVaultPassword("abababababab")[0]).toBe("Password too simple");
+
+            expect(win().checkVaultPassword("abcde12345ab")).toBeNull();
+
+            expect(win().checkVaultPassword("Correct-Horse-1234")).toBeNull();
+
+            expect(win().checkVaultPassword("tulip-anchor-plain-dozen-flute")).toBeNull();
+
+        });
+
+        it("rejects simple passwords when the vault is created, and recommends a passphrase", async () => {
+
+            const store = await emptyVault();
+
+            const queue = ["short", "aaaaaaaaaaaa", "abababababab", "Valid-Pass-Phrase-9"];
+
+            const prompts = [];
+
+            win().appPrompt = async (title, message) => {
+
+                prompts.push([title, message]);
+
+                if (title === "Vault password") return queue.shift();
+
+                if (title === "Confirm vault password") return "Valid-Pass-Phrase-9";
+
+                return null;
+
+            };
+
+            await addAccount("Site");
+
+            expect(alerts.map(a => a.title)).toEqual(["Password too short", "Password too simple", "Password too simple"]);
+
+            expect(prompts[0][1]).toContain("Passphrase");
+
+            await expect(win().decryptAccounts(store.value, "Valid-Pass-Phrase-9")).resolves.toHaveLength(1);
+
+        });
+
+        it("applies the same rules when changing the vault password", async () => {
+
+            const store = await emptyVault();
+
+            win().appPrompt = async title => (title === "Vault password" || title === "Confirm vault password" ? PW : null);
+
+            await addAccount("Site");
+
+            const NEW = "New-Pass-Phrase-77";
+
+            const queue = ["aaaaaaaaaaaa", NEW];
+
+            win().appPrompt = async title => {
+
+                if (title === "Change vault password") return PW;
+
+                if (title === "New vault password") return queue.shift();
+
+                if (title === "Confirm new vault password") return NEW;
+
+                return null;
+
+            };
+
+            await win().changeVaultPassword();
+
+            expect(alerts.map(a => a.title)).toContain("Password too simple");
+
+            await expect(win().decryptAccounts(store.value, NEW)).resolves.toHaveLength(1);
+
+        });
+
+    });
+
+    describe("locking", () => {
+
+        it("removes a plain-text export view that is still open", () => {
+
+            win().print = vi.fn();
+
+            win().exportAsPdf({ application: "VaultKey", version: "t", exportedAt: "x", notice: "n", accounts: [{ name: "A", username: "u", password: "secret", url: "", notes: "" }] });
+
+            expect($("print-export")).not.toBeNull();
+
+            expect(win().document.body.classList.contains("printing")).toBe(true);
+
+            win().lockVaultNow("locked");
+
+            expect($("print-export")).toBeNull();
+
+            expect(win().document.body.classList.contains("printing")).toBe(false);
+
+        });
+
+    });
+
+    describe("framing", () => {
+
+        it("runs normally when the page is the top-level page", () => {
+
+            expect(win().APP_FRAMED === undefined ? false : win().APP_FRAMED).toBe(false);
+
+        });
+
+    });
+
+    describe("randomness (sanity checks against gross bias; chi-square, p = 0.000001)", () => {
+
+        const chiSquare = (counts, expected) => counts.reduce((sum, c) => sum + ((c - expected) ** 2) / expected, 0);
+
+        it("secureRandomInt stays in range and is evenly spread", () => {
+
+            for (const [n, limit] of [[7, 38.26], [10, 44.81]]) {
+
+                const counts = new Array(n).fill(0);
+
+                const draws = n * 5000;
+
+                let outOfRange = 0;
+
+                // No assertions inside the loop: expect() per draw is slow on some machines.
+                for (let i = 0; i < draws; i++) {
+
+                    const value = win().secureRandomInt(n);
+
+                    if (!Number.isInteger(value) || value < 0 || value >= n) {
+
+                        outOfRange++;
+
+                    } else {
+
+                        counts[value]++;
+
+                    }
+
+                }
+
+                expect(outOfRange).toBe(0);
+
+                expect(chiSquare(counts, draws / n)).toBeLessThan(limit);
+
+            }
+
+        }, 30000);
+
+        it("secureRandomInt handles edge cases and refuses invalid ranges", () => {
+
+            expect(win().secureRandomInt(1)).toBe(0);
+
+            [0, -1, 1.5, NaN, 2 ** 33].forEach(bad => expect(() => win().secureRandomInt(bad)).toThrow());
+
+        });
+
+        it("secureShuffle puts an element in every position equally often", () => {
+
+            const counts = new Array(6).fill(0);
+
+            const rounds = 12000;
+
+            for (let i = 0; i < rounds; i++) {
+
+                counts[win().secureShuffle([0, 1, 2, 3, 4, 5]).indexOf(0)]++;
+
+            }
+
+            expect(chiSquare(counts, rounds / 6)).toBeLessThan(35.89);
+
+        }, 30000);
 
     });
 

@@ -1,6 +1,8 @@
 # VaultKey — Secure Password Generator & Encrypted Vault
 
-**v2.1.0** · Client-side only · No server · No tracking
+**v2.1.1** · Client-side only · No server · No tracking
+
+> **Beta - not independently audited.** Use it for low-risk accounts, keep a **Backup vault** file somewhere safe, and read [SECURITY.md](SECURITY.md) for the design and its limits.
 
 VaultKey is a fully client-side password generator and account organizer. It runs entirely in your browser — nothing is ever transmitted, stored on a server, or visible to anyone but you.
 
@@ -65,6 +67,20 @@ Click **Save to encrypted vault** under the generated password to store it as an
 - No user accounts, no registration, no telemetry.
 
 **Important:** Because all data is client-side, clearing your browser data (or IndexedDB) will permanently delete your saved accounts. There is no server-side recovery. Use **Backup vault** (Accounts → Import, export & vault tools) to keep an encrypted copy. TXT/PDF/CSV exports are plain text.
+
+---
+
+## 🔐 Security design (summary)
+
+| | |
+|---|---|
+| Key derivation | PBKDF2-HMAC-SHA256, **600,000 iterations** (OWASP's current minimum for this algorithm), new random 16-byte salt on every save |
+| Encryption | **AES-256-GCM** (Web Crypto API), new random 12-byte IV on every save; GCM authenticates, so a wrong password or a modified file fails to open |
+| Stored data | Only the encrypted vault (IndexedDB), the theme choice and the date of the last backup |
+| Network | None. The page's Content-Security-Policy blocks all outside connections; the browser test suite checks that no other website is contacted |
+| Dependencies | No runtime libraries, only the browser's built-in Web Crypto |
+
+What it does **not** protect against, and how to report a problem, is in [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -137,7 +153,7 @@ npm run e2e           # Chromium, site root (about 30 seconds)
 npm run e2e:full      # all three browsers, at the site root and in a /sub/ folder
 ```
 
-It starts its own small local server (nothing to configure) and checks 36 things, including: generator rules, passphrases, saving to the vault, the stored file holding **no readable data**, lock/unlock/lockout/reset, backup and restore (including damaged files), CSV import/export, change password, auto-lock (fake clock), clipboard clearing, themes, layout on desktop and phone sizes, accessibility basics, offline use, and **that the app never contacts any other website**. Options: `--browser=firefox`, `--subpath`, `--headed` (watch it run). The exit code is non-zero when a check fails. Clipboard checks run on Chromium only.
+It starts its own small local server (nothing to configure) and checks 39 things, including: generator rules, passphrases, saving to the vault, the stored file holding **no readable data**, lock/unlock/lockout/reset, backup and restore (including damaged files), CSV import/export, change password, auto-lock (fake clock), clipboard clearing, themes, layout on desktop and phone sizes, accessibility basics, offline use, and **that the app never contacts any other website**. Options: `--browser=firefox`, `--subpath`, `--headed` (watch it run). The exit code is non-zero when a check fails. Clipboard checks run on Chromium only.
 
 ---
 
@@ -145,6 +161,7 @@ It starts its own small local server (nothing to configure) and checks 36 things
 
 | Version | Changes |
 |---------|---------|
+| **2.1.1** | Security review: iteration count read from a vault file is range-checked; the old-bug recovery path now only applies to pre-1.8.0 vault files; locking removes an open plain-text export view; the app refuses to run inside another page (clickjacking); vault password needs 6+ different characters and the prompt suggests a passphrase; new SECURITY.md (design, threat model, limits, review notes); beta notice; tests for tampered vaults, fresh salt/IV per save, framing and randomness |
 | **2.1.0** | Generator: the "Store the password" checkbox is gone - **Save to encrypted vault** always stores the password with the account (it used to save an entry WITHOUT the password unless the box was ticked); the duplicate small refresh button is removed. Accounts: vault tools are grouped (Backup & restore, Import / export, Vault password, Danger zone) with clearer names ("Delete all accounts", "Delete vault…"); new backup reminder (last backup date, **Backup due** badge after 30 days or when no backup exists). Only the theme choice and the last-backup date are kept in `localStorage` |
 | **2.0.4** | Settings tab no longer overflows sideways on phones (character counters go to one column below 520 px); dialog text box and the two hidden file inputs have accessible names; new optional real-browser check-up suite (`npm run e2e`) |
 | **2.0.3** | Service worker works when hosted in a sub-folder (e.g. GitHub Pages) and always picks up updated files (network-first, installs with `cache: "reload"`); IndexedDB writes are confirmed only after the transaction commits; restoring a backup validates its structure before replacing the vault; Clear all refuses while locked; Quick Guide wording and numbering corrected |

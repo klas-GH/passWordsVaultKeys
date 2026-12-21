@@ -2,17 +2,38 @@
 "use strict";
 
 /* =========================================
-   VAULTKEY v2.1.0
+   VAULTKEY v2.1.1
    PART 1 — CONFIGURATION AND SECURITY
 ========================================= */
 
-const APP_VERSION = "2.1.0";
+const APP_VERSION = "2.1.1";
+
+// True when VaultKey is loaded inside another page (iframe). GitHub Pages cannot send
+// frame-ancestors headers, so the app refuses to run framed (clickjacking protection).
+const APP_FRAMED = (() => {
+
+    try {
+
+        return window.top !== window.self;
+
+    } catch {
+
+        return true;
+
+    }
+
+})();
 const MIN_LENGTH = 12;
 const MAX_LENGTH = 32;
 const MIN_CATEGORY = 2;
 const MAX_CATEGORY = 32;
 const VAULT_PBKDF2_ITERATIONS = 600000;
 const LEGACY_PBKDF2_ITERATIONS = 100000;
+
+// Accepted range for the iteration count stored in a vault file (protects against crafted files).
+const VAULT_MIN_ITERATIONS = 100000;
+const VAULT_MAX_ITERATIONS = 10000000;
+const VAULT_MIN_DISTINCT_CHARS = 6;
 const VAULT_AUTO_LOCK_MS = 10 * 60 * 1000;
 const CLIPBOARD_AUTO_CLEAR_MS = 30 * 1000;
 
