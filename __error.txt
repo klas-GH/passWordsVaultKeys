@@ -1,0 +1,25 @@
+git push
+Enumerating objects: 36, done.
+Counting objects: 100% (36/36), done.
+Delta compression using up to 4 threads
+Compressing objects: 100% (19/19), done.
+Writing objects: 100% (19/19), 10.04 KiB | 685.00 KiB/s, done.
+Total 19 (delta 14), reused 0 (delta 0), pack-reused 0 (from 0)
+remote: Resolving deltas: 100% (14/14), completed with 14 local objects.
+remote: error: GH006: Protected branch update failed for refs/heads/main.
+remote:
+remote: - Changes must be made through a pull request.
+To https://github.com/klas-GH/passWordsVaultKeys.git
+ ! [remote rejected] main -> main (protected branch hook declined)
+error: failed to push some refs to 'https://github.com/klas-GH/passWordsVaultKeys.git'
+
+D:\apps\mySecurePasswdGen_OK3>git tag -f v2.1.2 && git push -f origin v2.1.2
+Enumerating objects: 36, done.
+Counting objects: 100% (36/36), done.
+Delta compression using up to 4 threads
+Compressing objects: 100% (19/19), done.
+Writing objects: 100% (19/19), 10.04 KiB | 685.00 KiB/s, done.
+Total 19 (delta 14), reused 0 (delta 0), pack-reused 0 (from 0)
+remote: Resolving deltas: 100% (14/14), completed with 14 local objects.
+To https://github.com/klas-GH/passWordsVaultKeys.git
+ * [new tag]         v2.1.2 -> v2.1.2
