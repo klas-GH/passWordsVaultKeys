@@ -87,6 +87,57 @@ self.addEventListener("activate", event => {
 
 });
 
+// Look a file up in this worker's own cache by plain URL (query ignored). Matching by URL
+// avoids browser differences in how a Request object (mode, credentials, destination) is compared.
+async function findCached(request) {
+
+    const cache = await caches.open(CACHE_NAME);
+
+    let hit = await cache.match(request.url, { ignoreSearch: true, ignoreVary: true });
+
+    if (!hit && request.mode === "navigate") {
+
+        hit = await cache.match(new URL("./index.html", self.registration.scope).href);
+
+    }
+
+    return hit;
+
+}
+
+async function networkFirst(request) {
+
+    try {
+
+        const response = await fetch(request, { cache: "no-cache" });
+
+        if (response.status === 200) {
+
+            const responseClone = response.clone();
+
+            caches.open(CACHE_NAME)
+
+                .then(cache => cache.put(request, responseClone));
+
+        }
+
+        return response;
+
+    } catch {
+
+        const cached = await findCached(request);
+
+        // A normal HTTP answer (not a network error) when the file is not cached either.
+        return cached || new Response("Offline, and this file is not cached.", {
+            status: 504,
+            statusText: "Offline",
+            headers: { "Content-Type": "text/plain" }
+        });
+
+    }
+
+}
+
 // Fetch: app files come from the network (revalidated), falling back to the
 // cache when offline. Everything else is left to the browser.
 
@@ -98,37 +149,6 @@ self.addEventListener("fetch", event => {
 
     }
 
-    event.respondWith(
-
-        fetch(event.request, { cache: "no-cache" })
-
-            .then(response => {
-
-                if (response.status === 200) {
-
-                    const responseClone = response.clone();
-
-                    caches.open(CACHE_NAME)
-
-                        .then(cache => cache.put(event.request, responseClone));
-
-                }
-
-                return response;
-
-            })
-
-            .catch(() => caches.match(event.request, { ignoreSearch: true })
-
-                .then(cached => cached || (
-                    event.request.mode === "navigate"
-                        ? caches.match(new URL("./index.html", self.registration.scope).href)
-                        : undefined
-                ))
-
-                .then(cached => cached || Response.error())
-            )
-
-    );
+    event.respondWith(networkFirst(event.request));
 
 });

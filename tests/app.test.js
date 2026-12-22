@@ -1796,7 +1796,8 @@ describe("v2.0.3 service worker", () => {
 
         const cache = {
             addAll: async requests => { store.added.push(...requests); },
-            put: async (request, response) => { store.puts.push(request.url); }
+            put: async (request, response) => { store.puts.push(request.url); },
+            match: vi.fn(async (request, options) => { store.matches.push({ request, options }); return cached; })
         };
 
         const sandbox = {
@@ -1809,8 +1810,7 @@ describe("v2.0.3 service worker", () => {
             caches: {
                 open: async () => cache,
                 keys: async () => ["vaultkey-v0.0.1", "vaultkey-v2.1.2"],
-                delete: vi.fn(async () => true),
-                match: vi.fn(async request => { store.matches.push(request.url || request); return cached; })
+                delete: vi.fn(async () => true)
             },
             fetch: fetchImpl || (async () => new Response("ok", { status: 200 })),
             // Like a browser, resolve relative URLs against the worker's scope.
@@ -1888,27 +1888,59 @@ describe("v2.0.3 service worker", () => {
 
     });
 
-    it("falls back to the cached copy when offline, and to index.html for navigations", async () => {
+    it("falls back to the cached copy when offline, looked up by plain URL in its own cache", async () => {
 
         const offline = async () => { throw new TypeError("offline"); };
 
-        let { handlers } = loadWorker("https://user.github.io/repo/", { fetchImpl: offline, cached: new Response("cached-file") });
+        const { handlers, store } = loadWorker("https://user.github.io/repo/", { fetchImpl: offline, cached: new Response("cached-file") });
 
-        let event = fetchEvent("https://user.github.io/repo/vault.js");
+        const event = fetchEvent("https://user.github.io/repo/vault.js?x=1");
 
         handlers.fetch(event);
 
         expect(await (await event.responded).text()).toBe("cached-file");
 
-        ({ handlers } = loadWorker("https://user.github.io/repo/", { fetchImpl: offline, cached: undefined }));
+        expect(store.matches[0].request).toBe("https://user.github.io/repo/vault.js?x=1");
 
-        event = fetchEvent("https://user.github.io/repo/", { mode: "navigate" });
+        expect(store.matches[0].options).toMatchObject({ ignoreSearch: true, ignoreVary: true });
+
+    });
+
+    it("answers with a normal 504 (never a network error) when offline and not cached", async () => {
+
+        const offline = async () => { throw new TypeError("offline"); };
+
+        for (const extra of [{}, { mode: "navigate" }]) {
+
+            const { handlers } = loadWorker("https://user.github.io/repo/", { fetchImpl: offline, cached: undefined });
+
+            const event = fetchEvent("https://user.github.io/repo/icon-192.svg", extra);
+
+            handlers.fetch(event);
+
+            const response = await event.responded;
+
+            expect(response.type).not.toBe("error");
+
+            expect(response.status).toBe(504);
+
+        }
+
+    });
+
+    it("serves index.html for a navigation that is not cached under its own URL", async () => {
+
+        const offline = async () => { throw new TypeError("offline"); };
+
+        const { handlers, store } = loadWorker("https://user.github.io/repo/", { fetchImpl: offline, cached: undefined });
+
+        const event = fetchEvent("https://user.github.io/repo/", { mode: "navigate" });
 
         handlers.fetch(event);
 
-        const response = await event.responded;
+        await event.responded;
 
-        expect(response.type).toBe("error");
+        expect(store.matches.map(m => m.request)).toEqual(["https://user.github.io/repo/", "https://user.github.io/repo/index.html"]);
 
     });
 

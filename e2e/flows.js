@@ -285,6 +285,14 @@ module.exports = async function flows({ browser, browserName, base, origin, cont
         }));
         eq(r, { unnamedButtons: [], unnamedFields: [], duplicateIds: [] });
     });
+    await step("offline cache: the service worker stored every app file (including the icon)", async () => {
+        await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForTimeout(800);
+        const cachedPaths = await page.evaluate(async () => { const out = []; for (const name of await caches.keys()) { const c = await caches.open(name); out.push(...(await c.keys()).map(r => new URL(r.url).pathname)); } return out; });
+        const basePath = new URL(base).pathname.replace(/index\.html$/, "");
+        const shell = [...fs.readFileSync(path.join(ROOT, "service-worker.js"), "utf8").matchAll(/"\.\/([^"]*)"/g)].map(m => m[1]);
+        const missing = shell.filter(file => !cachedPaths.includes(basePath + file));
+        eq(missing, [], "files missing from the offline cache");
+    });
     await step("offline: with the network really gone, the app still loads from its cache and works", async () => {
         // The test server drops every connection, so the page AND the service worker are truly offline.
         await page.setViewportSize({ width: 1280, height: 800 }); await page.goto(base); await page.evaluate(() => navigator.serviceWorker.ready); await page.reload(); await page.waitForTimeout(800);
@@ -295,6 +303,7 @@ module.exports = async function flows({ browser, browserName, base, origin, cont
             ok((await page.textContent("#password")).length > 5, "no password generated offline");
             ok(await page.evaluate(() => typeof VAULTKEY_WORDLIST !== "undefined" && typeof encryptAccounts === "function"), "scripts missing offline");
             eq(failed, [], "files that could not be served offline");
+            ok(await page.evaluate(() => new Promise(resolve => { const i = new Image(); i.onload = () => resolve(true); i.onerror = () => resolve(false); i.src = "icon-192.svg?offline-check=" + Date.now(); })), "the app icon could not be loaded offline");
         } finally { controls.setOffline(false); page.off("requestfailed", onFail); }
     });
 
