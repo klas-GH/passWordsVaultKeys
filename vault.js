@@ -432,6 +432,12 @@ function completeUnlock(password) {
 
 async function unlockVault() {
 
+    if (!(await ensureStorageAvailable())) {
+
+        return false;
+
+    }
+
     const stored = await idbGet(BLOB_KEY);
 
     if (!stored) {
@@ -921,6 +927,8 @@ async function loadAccounts() {
 
         const stored = await idbGet(BLOB_KEY);
 
+        storageProblem = false;
+
         if (stored) {
 
             // Vault exists but stays locked until user explicitly unlocks on save.
@@ -943,13 +951,16 @@ async function loadAccounts() {
 
         console.error("Account loading error:", error);
 
+        // Do not pretend the vault is empty: refuse to save until storage can be read again.
+        storageProblem = true;
+
         accounts = [];
 
         vaultLocked = false;
 
         renderAccounts();
 
-        await appAlert("Load error", "Unable to read saved account data.");
+        await appAlert("Load error", "VaultKey cannot read its storage (some private-browsing modes block it, or the browser denied access). You can still generate and copy passwords, but accounts cannot be saved or opened until this is fixed. Reload the page after changing the browser setting.");
 
     }
 
@@ -957,7 +968,34 @@ async function loadAccounts() {
 
 /* SAVE ACCOUNTS (direct encrypted — unlocks vault on demand when saving) */
 
+/* STORAGE GUARD */
+
+async function ensureStorageAvailable() {
+
+    if (!storageProblem) {
+
+        return true;
+
+    }
+
+    await appAlert(
+        "Storage unavailable",
+        "Accounts cannot be saved or opened because the browser is blocking VaultKey's storage. You can still generate and copy passwords. Reload the page after changing the setting."
+    );
+
+    return false;
+
+}
+
 async function saveAccounts() {
+
+    if (storageProblem) {
+
+        await ensureStorageAvailable();
+
+        return false;
+
+    }
 
     try {
 

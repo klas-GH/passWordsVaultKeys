@@ -1,7 +1,13 @@
 {
   "name": "vaultkey",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "Client-side password generator and account organizer PWA",
+  "license": "MIT",
+  "author": "klas-GH",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/klas-GH/passWordsVaultKeys.git"
+  },
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",

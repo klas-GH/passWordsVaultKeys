@@ -69,6 +69,12 @@ async function handleAccountSubmit(event) {
 
     event.preventDefault();
 
+    if (!(await ensureStorageAvailable())) {
+
+        return;
+
+    }
+
     const name = elements.accountName.value.trim();
 
     const username = elements.accountUsername.value.trim();

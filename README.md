@@ -1,6 +1,6 @@
 # VaultKey — Secure Password Generator & Encrypted Vault
 
-**v2.1.1** · Client-side only · No server · No tracking
+**v2.1.2** · Client-side only · No server · No tracking
 
 > **Beta - not independently audited.** Use it for low-risk accounts, keep a **Backup vault** file somewhere safe, and read [SECURITY.md](SECURITY.md) for the design and its limits.
 
@@ -153,7 +153,7 @@ npm run e2e           # Chromium, site root (about 30 seconds)
 npm run e2e:full      # all three browsers, at the site root and in a /sub/ folder
 ```
 
-It starts its own small local server (nothing to configure) and checks 39 things, including: generator rules, passphrases, saving to the vault, the stored file holding **no readable data**, lock/unlock/lockout/reset, backup and restore (including damaged files), CSV import/export, change password, auto-lock (fake clock), clipboard clearing, themes, layout on desktop and phone sizes, accessibility basics, offline use, and **that the app never contacts any other website**. Options: `--browser=firefox`, `--subpath`, `--headed` (watch it run). The exit code is non-zero when a check fails. Clipboard checks run on Chromium only.
+It starts its own small local server (nothing to configure) and checks 52 things, including: generator rules, passphrases, saving to the vault, the stored file holding **no readable data**, lock/unlock/lockout/reset, backup and restore (including damaged files), CSV import/export, change password, auto-lock (fake clock), clipboard clearing, themes, layout on desktop and phone sizes, accessibility basics, offline use, and **that the app never contacts any other website**. Options: `--browser=firefox`, `--subpath`, `--headed` (watch it run). The exit code is non-zero when a check fails. Clipboard checks run on Chromium only. Real user journeys are covered too: a first-time user, saving while locked, delete all, unicode data, a 1,000-account vault, moving a backup to a brand-new browser profile, an old backup after a password change, an updated file reaching users, phone taps, and a browser that blocks storage.
 
 ---
 
@@ -161,6 +161,7 @@ It starts its own small local server (nothing to configure) and checks 39 things
 
 | Version | Changes |
 |---------|---------|
+| **2.1.2** | MIT License added (LICENSE, package.json, README); if the browser blocks or cannot read its storage (for example some private-browsing modes) the app now says so once and refuses to save, so an unreadable vault can never be overwritten; 13 more real-browser user journeys (first-time user, Settings clicks, saving while locked, delete all, unicode, 1,000 accounts, moving a backup to a new profile, old backup after a password change, update pickup, phone taps, blocked storage) |
 | **2.1.1** | Security review: iteration count read from a vault file is range-checked; the old-bug recovery path now only applies to pre-1.8.0 vault files; locking removes an open plain-text export view; the app refuses to run inside another page (clickjacking); vault password needs 6+ different characters and the prompt suggests a passphrase; new SECURITY.md (design, threat model, limits, review notes); beta notice; tests for tampered vaults, fresh salt/IV per save, framing and randomness |
 | **2.1.0** | Generator: the "Store the password" checkbox is gone - **Save to encrypted vault** always stores the password with the account (it used to save an entry WITHOUT the password unless the box was ticked); the duplicate small refresh button is removed. Accounts: vault tools are grouped (Backup & restore, Import / export, Vault password, Danger zone) with clearer names ("Delete all accounts", "Delete vault…"); new backup reminder (last backup date, **Backup due** badge after 30 days or when no backup exists). Only the theme choice and the last-backup date are kept in `localStorage` |
 | **2.0.4** | Settings tab no longer overflows sideways on phones (character counters go to one column below 520 px); dialog text box and the two hidden file inputs have accessible names; new optional real-browser check-up suite (`npm run e2e`) |
@@ -187,4 +188,13 @@ It starts its own small local server (nothing to configure) and checks 39 things
 
 ## 📄 License
 
-VaultKey is provided as-is for personal use. Generate and store secrets at your own risk — client-side encryption protects data at rest, but you are responsible for your vault password and browser data backups.
+VaultKey is released under the **MIT License** - see [LICENSE](LICENSE). It is provided as-is, without warranty
+(see the beta notice above and [SECURITY.md](SECURITY.md)): you are responsible for your vault password and for
+keeping backups.
+
+**Third-party material**
+- The EFF Large Wordlist used for passphrases (`wordlist.js`) is (c) Electronic Frontier Foundation, licensed
+  [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/), bundled unmodified; the attribution is in the
+  file header.
+- No runtime libraries are used. Vitest, jsdom and Playwright are development tools only and are not distributed
+  with the app.

@@ -398,6 +398,14 @@ async function importCsvFromFile(file) {
 
     }
 
+    if (!(await ensureStorageAvailable())) {
+
+        elements.importCsvInput.value = "";
+
+        return;
+
+    }
+
     try {
 
         if (file.size > CSV_MAX_BYTES) {

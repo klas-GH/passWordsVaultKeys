@@ -228,6 +228,12 @@ async function saveGeneratedAccount() {
 
     }
 
+    if (!(await ensureStorageAvailable())) {
+
+        return;
+
+    }
+
     const generatedPassword = currentPassword;
 
     const name = await appPrompt(

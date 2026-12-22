@@ -9,6 +9,7 @@ const path = require("path");
 const PKG = require("../package.json");
 const PW1 = "Correct-Horse-1234";
 const PW2 = "Battery-Staple-5678";
+const ROOT = path.resolve(__dirname, "..");
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "vaultkey-e2e-"));
 
 class Skip extends Error {}
@@ -43,12 +44,14 @@ module.exports = async function flows({ browser, browserName, base, origin, cont
     const storedBlob = page => page.evaluate(() => idbGet(BLOB_KEY));
     const settle = (page, ms = 1800) => page.waitForTimeout(ms);          // lets the 600,000-round key derivation finish
     const needChromium = what => { if (!chromiumOnly) throw new Skip(`${what} is only automated on Chromium`); };
+    // quiet = this profile is expected to log errors (for example storage blocked on purpose).
     const freshPage = async (opts = {}) => {
-        const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true, colorScheme: "light", ...(chromiumOnly ? { permissions: ["clipboard-read", "clipboard-write"] } : {}), ...opts });
+        const { quiet, ...contextOptions } = opts;
+        const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true, colorScheme: "light", ...(chromiumOnly ? { permissions: ["clipboard-read", "clipboard-write"] } : {}), ...contextOptions });
         ctx.on("request", r => { const u = r.url(); if (/^https?:/.test(u) && new URL(u).origin !== origin) foreignRequests.add(u); });
         const page = await ctx.newPage();
         page.on("pageerror", e => problems.push(`script error: ${e.message}   [during: ${currentStep}]`));
-        page.on("console", m => { const t = m.text(); if (/Content Security Policy|Refused to/.test(t)) problems.push(`CSP: ${t}   [during: ${currentStep}]`); else if (m.type() === "error" && !/Vault (unlock|restore) error/.test(t)) problems.push(`console error: ${t}   [during: ${currentStep}]`); });
+        page.on("console", m => { const t = m.text(); if (/Content Security Policy|Refused to/.test(t)) problems.push(`CSP: ${t}   [during: ${currentStep}]`); else if (!quiet && m.type() === "error" && !/Vault (unlock|restore) error/.test(t)) problems.push(`console error: ${t}   [during: ${currentStep}]`); });
         return { ctx, page };
     };
 
@@ -310,6 +313,127 @@ module.exports = async function flows({ browser, browserName, base, origin, cont
         await p2.click("#copyBtn"); await p2.evaluate(() => navigator.clipboard.writeText("something else")); await p2.clock.runFor(31 * 1000); await p2.waitForTimeout(300); eq(await p2.evaluate(() => navigator.clipboard.readText()), "something else", "newer content kept");
     });
 
+
+    // ================= extra user journeys (each in its own brand-new browser profile) =================
+    const FIRST_PW = "Fresh-Start-Phrase-42";
+    const x = await freshPage(); const px = x.page;
+    await px.goto(base); await px.waitForSelector("#password"); await px.waitForTimeout(500);
+
+    await step("first-time user: passphrase mode -> Save creates the vault; the account shows in Accounts", async () => {
+        await px.click("#modePassphrase"); await px.click("#saveGeneratedBtn");
+        await answer(px, "Save account", "Wi-Fi"); await answer(px, "Username / email", "");
+        await answer(px, "Vault password", FIRST_PW); await answer(px, "Confirm vault password", FIRST_PW); await answer(px, "Saved"); await waitClosed(px);
+        await openTab(px, "accountsPanel"); eq(await names(px), ["Wi-Fi"]);
+        ok(await px.evaluate(() => accounts[0].password.split("-").length >= 6), "a passphrase should be stored");
+    });
+    await step("Settings: moving the slider and pressing + really changes the next password", async () => {
+        await openTab(px, "generatorPanel"); await px.click("#modeChars"); await openTab(px, "settingsPanel");
+        await px.$eval("#length", el => { el.value = "24"; el.dispatchEvent(new Event("input", { bubbles: true })); });
+        for (let i = 0; i < 3; i++) await px.click('.counter-btn[data-type="digits"][data-delta="1"]');
+        eq(await px.textContent("#lengthValue"), "24", "length label"); eq(await px.textContent("#digitsCount"), "5", "digits counter");
+        await openTab(px, "generatorPanel"); await px.click("#generateBtn");
+        const r = await px.evaluate(() => ({ length: currentPassword.length, digits: (currentPassword.match(/[0-9]/g) || []).length }));
+        eq(r.length, 24, "password length"); ok(r.digits >= 5, "at least 5 digits, got " + r.digits);
+        await openTab(px, "settingsPanel"); await px.$eval("#length", el => { el.value = "16"; el.dispatchEvent(new Event("input", { bubbles: true })); });
+        for (let i = 0; i < 3; i++) await px.click('.counter-btn[data-type="digits"][data-delta="-1"]');
+    });
+    await step("saving while the vault is locked: asks to unlock first, then saves", async () => {
+        await openTab(px, "accountsPanel"); await px.click("#vaultLockBtn"); await openTab(px, "generatorPanel"); await px.click("#generateBtn"); await px.click("#saveGeneratedBtn");
+        await answer(px, "Save account", "Router"); await answer(px, "Username / email", "admin"); await answer(px, "Unlock vault", FIRST_PW); await answer(px, "Saved"); await waitUnlocked(px); await waitClosed(px);
+        await openTab(px, "accountsPanel"); eq(await names(px), ["Wi-Fi", "Router"]);
+    });
+    await step("editing can be cancelled without changing anything", async () => {
+        await px.click('#accountList .saved-account:has(strong:text-is("Router")) button[data-action=edit]'); await px.fill("#accountName", "Changed!");
+        ok(await px.isVisible("#cancelEdit"), "Cancel edit should show"); await px.click("#cancelEdit");
+        eq(await px.inputValue("#accountName"), "", "form cleared"); ok(!(await px.isVisible("#cancelEdit")), "Cancel edit should hide"); eq(await names(px), ["Wi-Fi", "Router"]);
+    });
+    await step("Delete all accounts: needs confirmation; the empty vault stays and still opens", async () => {
+        await openTools(px); await px.click("#clearAccounts"); await decline(px, "Delete all accounts"); eq((await names(px)).length, 2, "cancel must keep both");
+        await px.click("#clearAccounts"); await answer(px, "Delete all accounts"); await settle(px); eq(await names(px), [], "emptied"); ok(!!(await storedBlob(px)), "the empty vault should stay");
+        await px.click("#vaultLockBtn"); await px.click("#unlockVaultBtn"); await answer(px, "Unlock vault", FIRST_PW); await waitUnlocked(px); eq(await names(px), []);
+    });
+
+    const UNI_PW = "Pässwörd-🔑-Ünicode-123";
+    const y = await freshPage(); const py = y.page;
+    await py.goto(base); await py.waitForSelector("#password"); await py.waitForTimeout(500);
+    await step("unicode everywhere: vault password, names, notes and passwords survive saving, reload and CSV export", async () => {
+        await openTab(py, "accountsPanel"); await py.fill("#accountName", "Café ☕ 日本語"); await py.fill("#accountUsername", "żółć@example.com"); await py.fill("#accountPassword", "p@ss🔒wörd-日本"); await py.fill("#accountNotes", "Zażółć gęślą jaźń 🎉");
+        await py.click("#accountSubmit"); await answer(py, "Vault password", UNI_PW); await answer(py, "Confirm vault password", UNI_PW); await settle(py, 2500);
+        await py.reload(); await py.waitForSelector("#password"); await py.waitForTimeout(500); await openTab(py, "accountsPanel");
+        await py.click("#unlockVaultBtn"); await answer(py, "Unlock vault", UNI_PW); await waitUnlocked(py);
+        eq(await py.evaluate(() => { const a = accounts[0]; return [a.name, a.username, a.password, a.notes]; }), ["Café ☕ 日本語", "żółć@example.com", "p@ss🔒wörd-日本", "Zażółć gęślą jaźń 🎉"], "unicode data");
+        await openTools(py); await py.selectOption("#exportFormat", "csv");
+        const [d] = await Promise.all([py.waitForEvent("download"), py.click("#exportAccounts").then(() => answer(py, "Plain-text export"))]);
+        const file = path.join(TMP, "unicode.csv"); await d.saveAs(file); const csv = fs.readFileSync(file, "utf8");
+        ok(csv.includes("Café ☕ 日本語") && csv.includes("p@ss🔒wörd-日本") && csv.includes("Zażółć gęślą jaźń 🎉"), "unicode in CSV");
+    });
+    await step("bigger vault: importing 1,000 accounts, searching, saving and unlocking stay quick", async () => {
+        const rows = ["name,url,username,password,note"]; for (let i = 1; i <= 1000; i++) rows.push(`Site ${i},https://site${i}.example.com,user${i}@example.com,Pw-${i}-Xy!z9,note ${i}`);
+        const file = path.join(TMP, "big.csv"); fs.writeFileSync(file, rows.join("\n"));
+        let t0 = Date.now(); await py.setInputFiles("#importCsvInput", file); await answer(py, "Import accounts"); await answer(py, "Import complete"); await waitClosed(py); metrics["import 1000"] = Date.now() - t0;
+        ok(metrics["import 1000"] < 30000, "import is very slow"); eq(await py.evaluate(() => accounts.length), 1001, "account count");
+        t0 = Date.now(); await py.fill("#accountSearch", "Site 777"); eq(await names(py), ["Site 777"], "search result"); metrics["search"] = Date.now() - t0; ok(metrics["search"] < 3000, "search is very slow"); await py.fill("#accountSearch", "");
+        await py.click("#vaultLockBtn"); t0 = Date.now(); await py.click("#unlockVaultBtn"); await answer(py, "Unlock vault", UNI_PW); await waitUnlocked(py); metrics["unlock 1000"] = Date.now() - t0; ok(metrics["unlock 1000"] < 15000, "unlock is very slow");
+    });
+    let z;
+    await step("moving to another device: a backup restores into a brand-new browser profile and opens with the backup's password", async () => {
+        await openTools(py); const [d] = await Promise.all([py.waitForEvent("download"), py.click("#backupVault")]); await answer(py, "Backup created"); await waitClosed(py);
+        const file = path.join(TMP, "big-backup.json"); await d.saveAs(file);
+        z = await freshPage(); await z.page.goto(base); await z.page.waitForSelector("#password"); await z.page.waitForTimeout(500); await openTab(z.page, "accountsPanel"); await openTools(z.page);
+        await z.page.setInputFiles("#restoreVaultInput", file); await answer(z.page, "Restore backup"); await answer(z.page, "Backup restored"); await waitClosed(z.page);
+        ok(await z.page.isVisible("#vaultStatus"), "locked after restore"); await z.page.click("#unlockVaultBtn"); await answer(z.page, "Unlock vault", UNI_PW); await waitUnlocked(z.page);
+        eq(await z.page.evaluate(() => accounts.length), 1001, "all accounts restored"); eq(await z.page.evaluate(() => accounts[0].name), "Café ☕ 日本語", "unicode intact");
+    });
+    await step("a backup made before a password change still needs the OLD password", async () => {
+        const zp = z.page; const NEWER = "Brand-New-Phrase-777";
+        await zp.click("#changeVaultPassword"); await answer(zp, "Change vault password", UNI_PW); await answer(zp, "New vault password", NEWER); await answer(zp, "Confirm new vault password", NEWER); await answer(zp, "Vault password changed"); await waitClosed(zp);
+        await zp.setInputFiles("#restoreVaultInput", path.join(TMP, "big-backup.json")); await answer(zp, "Restore backup"); await answer(zp, "Backup restored"); await waitClosed(zp);
+        await zp.click("#unlockVaultBtn"); await answer(zp, "Unlock vault", NEWER); await answer(zp, "Wrong password"); await answer(zp, "Unlock vault", UNI_PW); await waitUnlocked(zp);
+        eq(await zp.evaluate(() => accounts.length), 1001, "old backup opens with its own password");
+    });
+
+    await step("an updated file on the server is picked up on the next load (service worker is not stale)", async () => {
+        if (!controls.override) throw new Skip("test server cannot simulate a new deployment");
+        const u = await freshPage(); await u.page.goto(base); await u.page.evaluate(() => navigator.serviceWorker.ready); await u.page.reload(); await u.page.waitForTimeout(500);
+        controls.override("/theme.js", fs.readFileSync(path.join(ROOT, "theme.js"), "utf8") + "\nwindow.__UPDATED_SENTINEL = true;\n");
+        try { await u.page.reload(); await u.page.waitForTimeout(600); eq(await u.page.evaluate(() => window.__UPDATED_SENTINEL === true), true, "the old file was served"); }
+        finally { controls.override("/theme.js", null); await u.ctx.close(); }
+    });
+
+    await step("phone with touch: generate, save, lock and unlock using taps", async () => {
+        const m = await freshPage({ viewport: { width: 390, height: 844 }, hasTouch: true }); const pm = m.page;
+        try {
+            await pm.goto(base); await pm.waitForSelector("#password"); await pm.waitForTimeout(500);
+            await pm.tap("#generateBtn"); await pm.tap("#saveGeneratedBtn"); await answer(pm, "Save account", "Phone"); await answer(pm, "Username / email", "me"); await answer(pm, "Vault password", FIRST_PW); await answer(pm, "Confirm vault password", FIRST_PW); await answer(pm, "Saved"); await waitClosed(pm);
+            await pm.tap('[data-tab="accountsPanel"]'); eq(await names(pm), ["Phone"]); await pm.tap("#vaultLockBtn"); ok(await pm.isVisible("#vaultStatus"), "locked");
+            await pm.tap("#unlockVaultBtn"); await answer(pm, "Unlock vault", FIRST_PW); await waitUnlocked(pm); eq(await names(pm), ["Phone"]);
+            for (const t of ["generatorPanel", "accountsPanel", "settingsPanel"]) { await pm.tap(`[data-tab="${t}"]`); ok(!(await pm.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), t + " overflows sideways"); }
+        } finally { await m.ctx.close(); }
+    });
+
+    await step("private-browsing style: storage blocked -> passwords still generate and saving explains the problem", async () => {
+        const e = await freshPage({ quiet: true }); const pe = e.page;
+        try {
+            await e.ctx.addInitScript(() => { Object.defineProperty(window, "indexedDB", { get() { throw new DOMException("blocked", "SecurityError"); } }); });
+            await pe.goto(base); await pe.waitForSelector("#password"); await answer(pe, "Load error"); await waitClosed(pe);
+            await pe.click("#generateBtn"); eq(await pe.evaluate(() => currentPassword.length), 16, "generator still works");
+            await pe.click("#saveGeneratedBtn"); await answer(pe, "Storage unavailable"); await waitClosed(pe);   // explained at once, no name / password questions first
+            await openTab(pe, "accountsPanel"); await pe.click("#accountSubmit").catch(() => {}); await pe.fill("#accountName", "Blocked"); await pe.click("#accountSubmit"); await answer(pe, "Storage unavailable"); await waitClosed(pe);
+            eq(await pe.evaluate(() => accounts.length), 0, "nothing half-saved in memory");
+        } finally { await e.ctx.close(); }
+    });
+    await step("site data partly blocked: with localStorage unavailable the app still works (dark theme, vault, backup)", async () => {
+        const l = await freshPage(); const pl = l.page;
+        try {
+            await l.ctx.addInitScript(() => { Object.defineProperty(window, "localStorage", { get() { throw new DOMException("blocked", "SecurityError"); } }); });
+            await pl.goto(base); await pl.waitForSelector("#password"); await pl.waitForTimeout(500);
+            eq(await pl.evaluate(() => document.documentElement.dataset.theme), "dark", "default theme");
+            await pl.click("#saveGeneratedBtn"); await answer(pl, "Save account", "NoLocalStorage"); await answer(pl, "Username / email", ""); await answer(pl, "Vault password", FIRST_PW); await answer(pl, "Confirm vault password", FIRST_PW); await answer(pl, "Saved"); await waitClosed(pl);
+            await openTab(pl, "accountsPanel"); await openTools(pl); const [d] = await Promise.all([pl.waitForEvent("download"), pl.click("#backupVault")]); await answer(pl, "Backup created"); await waitClosed(pl);
+            ok(!!d, "backup downloaded"); ok(await pl.isVisible("#backupBadge"), "reminder stays because the date cannot be stored");
+        } finally { await l.ctx.close(); }
+    });
+
     // ================= whole-run guarantees =================
     await step("PRIVACY: during the whole run the app contacted no other website", async () => {
         eq([...foreignRequests], [], "requests to other origins");
@@ -318,6 +442,6 @@ module.exports = async function flows({ browser, browserName, base, origin, cont
         eq([...new Set(problems)], [], "problems");
     });
 
-    await ctx.close(); await second.ctx.close();
+    await ctx.close(); await second.ctx.close(); await x.ctx.close(); await y.ctx.close(); if (z) await z.ctx.close();
     return { results, metrics };
 };

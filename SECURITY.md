@@ -45,7 +45,7 @@ replacement for an audited password manager for critical accounts.
   GitHub account or repository were compromised, a malicious version could be delivered. The maintainer should use
   two-factor authentication and protect the `main` branch. For high-stakes use, download a release and run it locally.
 
-## Self-review notes (v2.1.1)
+## Self-review notes (v2.1.1 - v2.1.2)
 
 | # | Finding | Severity | Status |
 |---|---|---|---|
@@ -59,6 +59,7 @@ replacement for an audited password manager for critical accounts.
 | 8 | Decrypted data and the vault password cannot be wiped from JavaScript memory | Info | Accepted: documented |
 | 9 | Exports are plain text | Info | Accepted: warning before export, documented |
 | 10 | Code delivery depends on the hosting account | Medium | Documented; recommend 2FA and branch protection |
+| 11 | If the browser's storage could not be read (for example some private-browsing modes), the app behaved as if the vault were empty, and a later save could have overwritten an existing vault | Medium | Fixed in v2.1.2: the app says so once and refuses to save or unlock until storage can be read (tested in a real browser) |
 
 Checked and found sound: fresh salt and IV on every save (tested), tampering detected by GCM (tested in a real browser),
 no network requests (tested in Chromium, Firefox and WebKit), no use of `innerHTML` with data, links restricted to

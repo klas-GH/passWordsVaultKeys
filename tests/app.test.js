@@ -72,7 +72,7 @@ async function checkClipboardClearBehavior(clipboardText, assertion) {
 
 }
 
-describe("VaultKey v2.1.1 regression", () => {
+describe("VaultKey v2.1.2 regression", () => {
 
     beforeEach(() => {
 
@@ -92,7 +92,7 @@ describe("VaultKey v2.1.1 regression", () => {
 
             expect(
                 win().document.querySelector(".version-label").textContent.trim()
-            ).toBe("VaultKey v2.1.1");
+            ).toBe("VaultKey v2.1.2");
 
         });
 
@@ -1808,7 +1808,7 @@ describe("v2.0.3 service worker", () => {
             },
             caches: {
                 open: async () => cache,
-                keys: async () => ["vaultkey-v0.0.1", "vaultkey-v2.1.1"],
+                keys: async () => ["vaultkey-v0.0.1", "vaultkey-v2.1.2"],
                 delete: vi.fn(async () => true),
                 match: vi.fn(async request => { store.matches.push(request.url || request); return cached; })
             },
@@ -1947,7 +1947,7 @@ describe("v2.0.3 service worker", () => {
 
         expect(sandbox.caches.delete).toHaveBeenCalledWith("vaultkey-v0.0.1");
 
-        expect(sandbox.caches.delete).not.toHaveBeenCalledWith("vaultkey-v2.1.1");
+        expect(sandbox.caches.delete).not.toHaveBeenCalledWith("vaultkey-v2.1.2");
 
     });
 
@@ -2708,6 +2708,170 @@ describe("v2.1.1 security hardening", () => {
             expect(chiSquare(counts, rounds / 6)).toBeLessThan(35.89);
 
         }, 30000);
+
+    });
+
+});
+
+
+/* =========================================================
+   v2.1.2 tests: unreadable storage, license
+========================================================= */
+
+describe("v2.1.2 unreadable storage", () => {
+
+    let originals;
+
+    let alerts;
+
+    let prompts;
+
+    beforeEach(() => {
+
+        originals = {};
+
+        SAVED_FUNCTIONS.forEach(name => { originals[name] = win()[name]; });
+
+        alerts = [];
+
+        prompts = [];
+
+        win().appAlert = async (title, message) => { alerts.push(title); return true; };
+
+        win().appPrompt = async title => { prompts.push(title); return null; };
+
+        vi.spyOn(win().console, "error").mockImplementation(() => {});
+
+    });
+
+    afterEach(async () => {
+
+        // A working read clears the problem flag again.
+        win().idbGet = async () => undefined;
+
+        await win().loadAccounts();
+
+        SAVED_FUNCTIONS.forEach(name => { win()[name] = originals[name]; });
+
+        win().lockVaultNow("");
+
+        vi.restoreAllMocks();
+
+    });
+
+    const puts = [];
+
+    it("tells the user once, then refuses to save, instead of pretending the vault is empty", async () => {
+
+        win().idbGet = async () => { throw new Error("storage blocked"); };
+
+        win().idbPut = async (key, value) => { puts.push(value); };
+
+        await win().loadAccounts();
+
+        expect(alerts).toEqual(["Load error"]);
+
+        win().generatePassword();
+
+        await win().saveGeneratedAccount();
+
+        $("accountName").value = "Site";
+
+        await win().handleAccountSubmit({ preventDefault() {} });
+
+        await win().importCsvFromFile({ size: 10, text: async () => "name,password\nA,b\n" });
+
+        expect(await win().saveAccounts()).toBe(false);
+
+        // Each attempt explains the problem and never asks for names or passwords first.
+        expect(alerts.filter(a => a === "Storage unavailable")).toHaveLength(4);
+
+        expect(prompts).toEqual([]);
+
+        expect(puts).toHaveLength(0);
+
+    });
+
+    it("never overwrites an existing vault that could not be read", async () => {
+
+        const existing = await win().encryptAccounts([{ id: "1", name: "Precious", username: "u", password: "p" }], PW);
+
+        let failReads = true;
+
+        let stored = existing;
+
+        const written = [];
+
+        win().idbGet = async () => { if (failReads) throw new Error("temporary read failure"); return stored; };
+
+        win().idbPut = async (key, value) => { written.push(value); stored = value; };
+
+        await win().loadAccounts();
+
+        win().appPrompt = async title => (title === "Vault password" || title === "Confirm vault password" ? PW : "x");
+
+        $("accountName").value = "New entry";
+
+        await win().handleAccountSubmit({ preventDefault() {} });
+
+        expect(written).toHaveLength(0);
+
+        expect(stored).toBe(existing);
+
+        // Once storage can be read again, the vault is found and nothing was lost.
+        failReads = false;
+
+        await win().loadAccounts();
+
+        expect($("vaultStatus").classList.contains("hidden")).toBe(false);
+
+        await expect(win().decryptAccounts(stored, PW)).resolves.toHaveLength(1);
+
+    });
+
+    it("unlock does not run into the broken storage", async () => {
+
+        win().idbGet = async () => { throw new Error("storage blocked"); };
+
+        await win().loadAccounts();
+
+        alerts.length = 0;
+
+        expect(await win().unlockVault()).toBe(false);
+
+        expect(alerts).toEqual(["Storage unavailable"]);
+
+    });
+
+});
+
+describe("v2.1.2 license", () => {
+
+    it("ships the MIT license with a copyright line, and package.json says MIT", () => {
+
+        const license = fs.readFileSync(path.join(ROOT, "LICENSE"), "utf8");
+
+        expect(license.startsWith("MIT License")).toBe(true);
+
+        expect(license).toMatch(/Copyright \(c\) 20\d\d \S+/);
+
+        expect(license).toContain("Permission is hereby granted, free of charge");
+
+        expect(license).toContain('THE SOFTWARE IS PROVIDED "AS IS"');
+
+        expect(JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).license).toBe("MIT");
+
+    });
+
+    it("credits the bundled EFF wordlist and points to the license in the README", () => {
+
+        const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
+
+        expect(readme).toContain("MIT License");
+
+        expect(readme).toContain("CC BY 3.0 US");
+
+        expect(fs.readFileSync(path.join(ROOT, "wordlist.js"), "utf8").slice(0, 400)).toContain("CC BY 3.0 US");
 
     });
 

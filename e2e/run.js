@@ -44,6 +44,17 @@ function startServer(controls) {
 
         if (urlPath.endsWith("/")) urlPath += "index.html";
 
+        // A "new deployment": serve different content for one file (used by the update check).
+        if (controls.overrides[urlPath] !== undefined) {
+
+            res.writeHead(200, { "Content-Type": TYPES[path.extname(urlPath)] || "text/plain", "Cache-Control": "no-store" });
+
+            res.end(controls.overrides[urlPath]);
+
+            return;
+
+        }
+
         const file = path.join(ROOT, urlPath);
 
         if (!file.startsWith(ROOT) || /node_modules|\.git/.test(urlPath) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
@@ -66,7 +77,12 @@ function startServer(controls) {
 
     const playwright = require("playwright");
 
-    const controls = { offline: false, setOffline(value) { this.offline = value; } };
+    const controls = {
+        offline: false,
+        overrides: {},
+        setOffline(value) { this.offline = value; },
+        override(urlPath, content) { if (content === null) { delete this.overrides[urlPath]; } else { this.overrides[urlPath] = content; } }
+    };
 
     const server = await startServer(controls);
 

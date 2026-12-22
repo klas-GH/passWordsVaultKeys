@@ -2,11 +2,11 @@
 "use strict";
 
 /* =========================================
-   VAULTKEY v2.1.1
+   VAULTKEY v2.1.2
    PART 1 — CONFIGURATION AND SECURITY
 ========================================= */
 
-const APP_VERSION = "2.1.1";
+const APP_VERSION = "2.1.2";
 
 // True when VaultKey is loaded inside another page (iframe). GitHub Pages cannot send
 // frame-ancestors headers, so the app refuses to run framed (clickjacking protection).
@@ -75,6 +75,10 @@ let clipboardClearTimer = null;
 let clipboardClearGeneration = 0;
 
 let lockReason = "";
+
+// True when the browser's storage could not be read (for example some private-browsing modes).
+// While true, nothing is saved, so an unreadable vault can never be overwritten.
+let storageProblem = false;
 
 let passphraseMode = false;
 let currentEntropyBits = 0;
